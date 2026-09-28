@@ -18,19 +18,25 @@ applications are the apps.
 | Rootfs recipe (`scripts/build-rootfs.sh`) | working — 878 MB image in ~210 s |
 | kmscon / login config (`config/`) | working — `kmsconvt@tty1` starts, login prompt appears |
 | QEMU boot test (`scripts/boot-test.sh`) | working |
+| First-boot account setup | working — asks for an account, then Conch |
 | Conch launching on login | working — verified over the serial console |
 | kmscon rendering | not yet looked at |
 | Bootable disk image | not started |
 
-A trixie image builds unprivileged in about 210 seconds, boots to
-`graphical.target` under QEMU in roughly six, and logging in as `conch` runs
-through the forced password change and lands in Conch:
+A trixie image builds unprivileged in about 210 seconds and boots to
+`graphical.target` under QEMU in roughly six. On first boot it asks for an
+account, and logging in with it lands in Conch:
 
 ```
-conchix login: conch
+  Username: tom
+  Full name (optional): Tom Laird-McConnell
+  New password:  Retype new password:
+  Account created. Conchix will start now.
+
+conchix login: tom
 Password:
-You are required to change your password immediately (administrator enforced).
-...
+login: pam_unix(login:session): session opened for user tom(uid=1000)
+
 👨‍👩‍👧‍👦 WindowConch        Run  Tools
 ```
 
@@ -124,6 +130,26 @@ shell is Conch. **Conch runs as the logged-in user, never as root.**
 
 This is kmscon's out-of-the-box behaviour: `/bin/login -p` is already its default login
 program, so nothing has to be overridden to get it. Autologin would be the deviation.
+
+### The account
+
+The image ships with **no account at all**. Baking one in means baking in its
+password, so every machine from the image starts life with the same credentials —
+published in a README, under a username nobody can guess.
+
+`conchix-firstboot.service` asks for one instead, once, on the machine. It is
+ordered `Before=systemd-user-sessions.service`, which every getty is ordered after,
+so no login prompt can appear until the account exists. Naming the gettys
+individually would not do: serial gettys are created at boot by a generator from
+the kernel command line, so they have no fixed unit name to order against.
+
+It writes to `/dev/console` rather than `/dev/tty1`, so the prompts appear wherever
+the machine's console actually is. A headless or serial-only box would otherwise
+show nothing — the case where being unable to log in hurts most.
+
+The account gets `/usr/bin/conch` as its login shell and membership of `sudo`.
+`passwd` handles the password, since it already does confirmation, strength policy
+and retries. A stamp at `/var/lib/conchix/firstboot-done` stops it asking twice.
 
 It is also why there is no privilege machinery here — no sudoers drop-in, no polkit, no
 helper daemon. A registration that installs with `sudo apt-get` prompts for a password
