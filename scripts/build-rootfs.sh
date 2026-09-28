@@ -112,15 +112,20 @@ if [[ -z "$OUT" ]]; then
     OUT="$REPO_ROOT/dist/conchix.$FORMAT"
 fi
 
-# Verifying a Debian archive needs Debian's keyring, which an Ubuntu host does not
-# carry. Without it mmdebstrap's own first apt-get update fails with NO_PUBKEY,
-# which reads like a network fault rather than a missing package.
+# Verifying a Debian archive needs Debian's keyring, and a host carries whichever
+# one was current when it was released. Ubuntu 24.04 has 2023.4, whose newest keys
+# are bookworm's, so trixie fails to verify and mmdebstrap's own first apt-get
+# update dies with NO_PUBKEY — which reads like a network fault, not a stale file.
+FETCHED_KEYRING="$REPO_ROOT/dist/keyring/usr/share/keyrings/debian-archive-keyring.gpg"
+if [[ -z "$KEYRING" && -f "$FETCHED_KEYRING" ]]; then
+    KEYRING="$FETCHED_KEYRING"
+    echo ":: using fetched keyring $(basename "$KEYRING")"
+fi
+
 if [[ -z "$KEYRING" && ! -f /usr/share/keyrings/debian-archive-keyring.gpg ]]; then
-    echo "error: /usr/share/keyrings/debian-archive-keyring.gpg is missing" >&2
-    echo "  bootstrapping Debian from a non-Debian host needs it:" >&2
-    echo "    apt-get install debian-archive-keyring" >&2
-    echo "  if it is installed and the suite is still reported unsigned, the" >&2
-    echo "  keyring predates the suite; pass a newer one with --keyring." >&2
+    echo "error: no Debian archive keyring available" >&2
+    echo "  run ./scripts/fetch-keyring.sh (no root needed), or" >&2
+    echo "  apt-get install debian-archive-keyring if the host's covers $SUITE" >&2
     exit 1
 fi
 

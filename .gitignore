@@ -9,6 +9,10 @@
 *.buildinfo
 *.changes
 
+# Build outputs: images, extracted keyrings, kernels copied out of a rootfs.
+# Multi-gigabyte and entirely reproducible from the scripts.
+/dist/
+
 # Build trees and caches
 /build/
 /out/
