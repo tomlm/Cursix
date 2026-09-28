@@ -1,0 +1,35 @@
+[Unit]
+Description=Conchix first boot account setup
+Documentation=https://github.com/tomlm/Conchix
+# The image ships with no account, so this has to finish before anything offers a
+# login prompt — otherwise the machine boots to a login nobody can satisfy.
+#
+# systemd-user-sessions is the gate: every getty, serial included, is ordered
+# after it, so running before it holds them all back without having to name them.
+# Naming them individually would miss the serial gettys, which a generator
+# creates at boot from the kernel command line.
+Before=systemd-user-sessions.service
+Before=kmsconvt@tty1.service getty@tty1.service getty.target
+After=systemd-journald.service
+ConditionPathExists=!/var/lib/conchix/firstboot-done
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/conchix/firstboot.sh
+
+# /dev/console rather than /dev/tty1, so this is visible wherever the machine's
+# console actually is. Hardcoding tty1 hides the prompts entirely on a headless
+# or serial-only box, which is the case where being unable to log in hurts most.
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/console
+TTYReset=yes
+TTYVHangup=yes
+
+# Someone has to be able to answer the prompts, so no timeout.
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

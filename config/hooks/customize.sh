@@ -6,28 +6,26 @@
 set -euo pipefail
 
 ROOT="$1"
-CONCH_USER="${CONCH_USER:-conch}"
 CONCH_TTY="${CONCH_TTY:-tty1}"
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo ":: customizing rootfs as $CONCH_USER on $CONCH_TTY"
+echo ":: customizing rootfs, kmscon on $CONCH_TTY, account created at first boot"
 
-# ---------------------------------------------------------------- the user ---
-# Conch is a login shell, so the account owns the session. Membership of sudo is
-# what lets an app registration's `sudo apt-get` line succeed after the user
-# types their password; no sudoers drop-in is involved.
-chroot "$ROOT" useradd \
-    --create-home \
-    --shell /usr/bin/conch \
-    --groups sudo \
-    --comment "Conchix" \
-    "$CONCH_USER"
-
-# A known first password that must be changed on first login. An image cannot
-# ship a secret, and leaving the account passwordless would let anyone with
-# physical access straight in — which is exactly what choosing login over
-# autologin was meant to prevent.
-chroot "$ROOT" sh -c "echo '${CONCH_USER}:conchix' | chpasswd"
-chroot "$ROOT" passwd --expire "$CONCH_USER"
+# ------------------------------------------------------------- first boot ---
+# No account is baked into the image. Shipping one means shipping its password
+# too, so every machine built from the image would start life with the same
+# credentials — and anyone booting it has to be told a username they have no way
+# of guessing. The account is created on the machine instead, once, before
+# anything offers a login prompt.
+#
+# Conch is the login shell, so the account owns the session. Membership of sudo
+# is what lets an app registration's `sudo apt-get` line succeed after the user
+# types their password; no sudoers drop-in is involved. firstboot.sh sets both.
+install -D -m 0755 "$HOOK_DIR/../firstboot/conchix-firstboot.sh" \
+    "$ROOT/usr/lib/conchix/firstboot.sh"
+install -D -m 0644 "$HOOK_DIR/../firstboot/conchix-firstboot.service" \
+    "$ROOT/lib/systemd/system/conchix-firstboot.service"
+chroot "$ROOT" systemctl enable conchix-firstboot.service
 
 # ------------------------------------------------------------------ console ---
 # kmscon takes over the first tty; getty keeps the rest. That is the recovery

@@ -28,7 +28,6 @@ CONCH_DEB=""
 OUT=""
 BOOT_DIR="$REPO_ROOT/dist/boot"
 SIZE="8G"
-CONCH_USER="conch"
 CONCH_TTY="tty1"
 FORMAT=""
 KEYRING=""
@@ -41,7 +40,6 @@ Usage: build-rootfs.sh --conch-deb <path> [options]
   --conch-deb <path>   conch .deb to install (required; see packaging/build-deb.sh)
   --suite <name>       Debian suite (default: trixie)
   --arch <arch>        Debian architecture (default: amd64)
-  --user <name>        account Conch runs as (default: conch)
   --tty <ttyN>         tty kmscon takes over (default: tty1)
   --size <size>        grow the filesystem to this size (default: 8G)
   --format <fmt>       ext4, ext2 or tar; default is the best this mmdebstrap has
@@ -56,7 +54,6 @@ while [[ $# -gt 0 ]]; do
         --conch-deb) CONCH_DEB="$2"; shift 2 ;;
         --suite) SUITE="$2"; shift 2 ;;
         --arch) ARCH="$2"; shift 2 ;;
-        --user) CONCH_USER="$2"; shift 2 ;;
         --tty) CONCH_TTY="$2"; shift 2 ;;
         --size) SIZE="$2"; shift 2 ;;
         --format) FORMAT="$2"; shift 2 ;;
@@ -189,7 +186,7 @@ fi
 # to LF, and this strips any that slip through anyway.
 PACKAGES="$(tr -d '\r' < "$REPO_ROOT/image/packages.list" | grep -vE '^\s*(#|$)' | tr '\n' ',' | sed 's/,$//')"
 
-echo ":: suite=$SUITE arch=$ARCH user=$CONCH_USER tty=$CONCH_TTY format=$FORMAT"
+echo ":: suite=$SUITE arch=$ARCH tty=$CONCH_TTY format=$FORMAT"
 echo ":: conch=$CONCH_DEB_NAME"
 
 # kmscon is not in trixie proper, only in trixie-backports, so the backports
@@ -214,7 +211,7 @@ mmdebstrap \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/kmscon/kmscon.conf /etc/kmscon' \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/branding/os-release /etc' \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/branding/issue /etc' \
-    --customize-hook='CONCH_USER='"$CONCH_USER"' CONCH_TTY='"$CONCH_TTY"' '"$REPO_ROOT"'/config/hooks/customize.sh "$1"' \
+    --customize-hook='CONCH_TTY='"$CONCH_TTY"' '"$REPO_ROOT"'/config/hooks/customize.sh "$1"' \
     --customize-hook='copy-out /boot '"$(dirname "$BOOT_DIR")" \
     "$SUITE" \
     "$OUT" \
