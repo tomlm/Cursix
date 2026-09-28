@@ -1,0 +1,39 @@
+# Base package selection for a Conchix image.
+#
+# Deliberately small: Conch installs applications itself through its app
+# registrations, so this is only what the machine needs to boot, authenticate,
+# reach the network, and render a console.
+
+# --- boot and init -----------------------------------------------------------
+linux-image-amd64
+systemd-sysv
+udev
+dbus
+
+# --- filesystem and disk -----------------------------------------------------
+e2fsprogs
+mount
+util-linux
+
+# --- console -----------------------------------------------------------------
+# kmscon itself comes from trixie-backports; see build-rootfs.sh.
+fonts-dejavu-core
+console-setup
+kbd
+locales
+
+# --- login and privileges ----------------------------------------------------
+login
+passwd
+sudo
+
+# --- network -----------------------------------------------------------------
+# systemd-networkd + resolved keeps this lighter than NetworkManager, at the
+# cost of no interactive wifi picker. Revisit if wifi becomes a requirement.
+iproute2
+isc-dhcp-client
+ca-certificates
+
+# --- so the machine is diagnosable when Conch will not start -----------------
+less
+nano

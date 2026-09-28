@@ -9,14 +9,21 @@ applications are the apps.
 
 ## Status
 
-Early. **Nothing boots yet.**
+Early. **Nothing has been booted yet.**
 
 | | |
 |---|---|
 | Debian packaging (`packaging/`) | working — builds `conch_<version>_<arch>.deb` |
-| Image recipe | not started — nothing blocks it |
-| kmscon / login config | not started |
-| QEMU boot test | not started |
+| Session model | decided (below) |
+| Rootfs recipe (`scripts/build-rootfs.sh`) | written, **never run** |
+| kmscon / login config (`config/`) | written, **never run** |
+| QEMU boot test (`scripts/boot-test.sh`) | written, **never run** |
+| Bootable disk image | not started |
+
+Everything under `image/`, `config/` and `scripts/` was written against the
+documentation and syntax-checked, but has not been executed: it needs a Linux host
+with `mmdebstrap`, and boot-testing needs KVM. Treat it as a first draft to debug,
+not a working build.
 
 ## How this relates to Conch
 
@@ -122,25 +129,60 @@ Two consequences worth knowing:
   unprivileged user* gets it, and still keeps the shell out of root. That is a change
   to this recipe, not a different design.
 
-## Planned layout
+## Building an image
+
+Two stages. The rootfs builds unprivileged and QEMU boots the kernel straight out
+of it, so the session model can be tested before anything deals with bootloaders
+and partition tables.
+
+```sh
+# 1. the package (needs a Conch checkout)
+./packaging/build-deb.sh --version 0.1.0 --conch-src ../Conch
+
+# 2. the rootfs
+./scripts/build-rootfs.sh --conch-deb dist/conch_0.1.0_amd64.deb
+
+# 3. boot it
+./scripts/boot-test.sh --rootfs dist/conchix-rootfs.tar
+```
+
+Needs `mmdebstrap`, and for the boot test `qemu-system-x86` and `libguestfs-tools`.
+Without `/dev/kvm` it still boots, slowly. `--serial` gives a headless boot whose
+messages land on the terminal, which is the only way to see failures happening
+before kmscon starts.
+
+The first login is `conch` / `conchix`, expired, so it forces a password change.
+
+### Layout
 
 ```
-packaging/    Debian package (done)
-image/        image recipe and package selection
-config/       kmscon, login, os-release, issue, motd
-scripts/      build and QEMU boot-test entry points
-docs/         design notes
+packaging/    Debian package (working)
+image/        package selection
+config/       kmscon config, branding, the in-chroot customize hook
+scripts/      rootfs build and QEMU boot test
 ```
+
+### What the recipe does
+
+- Debian trixie via `mmdebstrap`, with `trixie-backports` added so kmscon can be
+  pulled from it explicitly — kmscon is not in trixie proper.
+- A small base: enough to boot, authenticate, get a network and draw a console.
+  Applications are Conch's job, not the image's.
+- Creates the `conch` user with `/usr/bin/conch` as its login shell and membership
+  of `sudo`, password expired so first login must change it.
+- Enables `kmsconvt@tty1` and disables `getty@tty1`. **getty keeps tty2–tty6**,
+  which is the recovery path when Conch will not start.
+- Generates a UTF-8 locale, because Conch draws with box-drawing characters and
+  the app catalog assumes it.
 
 ## Open questions
 
-- **Debian base, and where kmscon comes from.** kmscon is *not* in trixie proper. It is
-  in `trixie-backports` (10.0.1), bookworm (9.0.0), and forky/testing and sid (10.0.3).
-  So trixie means enabling backports for one package; forky gets 10.0.3 from main but is
-  a moving target. The choice also pins the `libssl`/`libicu` alternatives in
-  `packaging/debian/control.in`, which currently cover trixie.
-- **The user account.** Whether the image ships a fixed default user or creates one on
-  first boot, and how its password is set.
+- **Does any of it work.** Nothing here has been run. The first pass will be debugging
+  the mmdebstrap hooks, not admiring the image.
+- **Bootable disk.** `boot-test.sh` boots the kernel directly, which is fine for a VM
+  and useless on hardware. A partitioned image with a bootloader is still to do.
+- **Networking.** systemd-networkd with DHCP, which means no interactive wifi picker.
+  Fine for a wired VM, probably not for a laptop.
 - **Catalog.** Baked into the image, pinned to a revision, or fetched at runtime.
 - **Startup time.** Conch takes ~12 s from process start to catalog load on Linux,
   against ~1–2 s on Windows. Measured under a synthetic pty, so it needs confirming on
