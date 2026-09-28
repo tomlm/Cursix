@@ -10,3 +10,10 @@ packaging/debian/control*  text eol=lf
 packaging/debian/copyright text eol=lf
 *.yml             text eol=lf
 *.yaml            text eol=lf
+
+# Image inputs are parsed on Linux too. A trailing  turns a package name into
+# one apt cannot resolve, and a kmscon option value into one it cannot parse.
+image/packages.list        text eol=lf
+config/kmscon/*.conf       text eol=lf
+config/branding/os-release text eol=lf
+config/branding/issue      text eol=lf
