@@ -14,7 +14,7 @@ Early. **Nothing boots yet.**
 | | |
 |---|---|
 | Debian packaging (`packaging/`) | working — builds `conch_<version>_<arch>.deb` |
-| Image recipe | not started |
+| Image recipe | not started — nothing blocks it |
 | kmscon / autologin config | not started |
 | QEMU boot test | not started |
 
@@ -108,10 +108,14 @@ docs/         design notes
 
 ## Open questions
 
-- **Privilege model.** Conch's registrations install with `sudo apt-get`. The
-  appliance needs polkit, a narrow sudoers rule, or a privileged helper. The package
-  currently installs Conch to run as root, with no dedicated `conch` user. Unresolved,
-  and the main blocker.
+- **Which user runs the shell.** kmscon has to log in as someone, and that choice is
+  the privilege model. As root, the registrations' `sudo apt-get` lines just work, at
+  the cost of a shell running as root — which is what the package currently assumes,
+  there being no dedicated `conch` user. As an unprivileged user, either they type a
+  password into the install window (Conch runs the command in a real pty, so an
+  interactive prompt already works), or the image adds a sudoers rule scoped to apt,
+  or goes further with polkit or a privileged helper. A decision to encode, not a
+  prerequisite: the recipe can start with root and tighten later.
 - **Debian base.** trixie vs testing pins the `libssl`/`libicu` alternatives in
   `packaging/debian/control.in`.
 - **Catalog.** Baked into the image, pinned to a revision, or fetched at runtime.
