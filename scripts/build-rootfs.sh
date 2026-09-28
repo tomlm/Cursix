@@ -157,6 +157,8 @@ OUT_DIR="$(dirname "$OUT")"
 mkdir -p "$OUT_DIR"
 
 # Keep the kernel and initrd beside the image, so --out moves the whole build.
+# copy-out places /boot *inside* its target, so the hook is given the parent and
+# the directory it creates is this one.
 if [[ -z "$BOOT_DIR_SET" ]]; then
     BOOT_DIR="$OUT_DIR/boot"
 fi
@@ -213,7 +215,7 @@ mmdebstrap \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/branding/os-release /etc' \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/branding/issue /etc' \
     --customize-hook='CONCH_USER='"$CONCH_USER"' CONCH_TTY='"$CONCH_TTY"' '"$REPO_ROOT"'/config/hooks/customize.sh "$1"' \
-    --customize-hook='copy-out /boot '"$BOOT_DIR" \
+    --customize-hook='copy-out /boot '"$(dirname "$BOOT_DIR")" \
     "$SUITE" \
     "$OUT" \
     "deb $MIRROR $SUITE main" \

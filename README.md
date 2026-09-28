@@ -9,21 +9,21 @@ applications are the apps.
 
 ## Status
 
-Early. **Nothing has been booted yet.**
+**It boots.** Early, but real.
 
 | | |
 |---|---|
 | Debian packaging (`packaging/`) | working — builds `conch_<version>_<arch>.deb` |
 | Session model | decided (below) |
-| Rootfs recipe (`scripts/build-rootfs.sh`) | written, **never run** |
-| kmscon / login config (`config/`) | written, **never run** |
-| QEMU boot test (`scripts/boot-test.sh`) | written, **never run** |
+| Rootfs recipe (`scripts/build-rootfs.sh`) | working — 878 MB image in ~210 s |
+| kmscon / login config (`config/`) | working — `kmsconvt@tty1` starts, login prompt appears |
+| QEMU boot test (`scripts/boot-test.sh`) | working |
+| Conch launching on login | not yet confirmed |
 | Bootable disk image | not started |
 
-Everything under `image/`, `config/` and `scripts/` was written against the
-documentation and syntax-checked, but has not been executed: it needs a Linux host
-with `mmdebstrap`, and boot-testing needs KVM. Treat it as a first draft to debug,
-not a working build.
+A trixie image builds unprivileged, boots to `graphical.target` under QEMU with
+kmscon holding tty1, and offers a login prompt. What has not been watched happen is
+the last link: logging in and getting Conch rather than an error.
 
 ## How this relates to Conch
 
