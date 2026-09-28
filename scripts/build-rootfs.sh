@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 #
-# Builds a Conchix rootfs with mmdebstrap.
+# Builds a Conchix root filesystem with mmdebstrap.
 #
-# Produces a tarball, not a bootable disk. That split is deliberate: the rootfs
-# can be built unprivileged and boot-tested directly by QEMU with -kernel, which
-# is enough to prove the session model works. Turning it into a partitioned disk
-# with a bootloader is a separate step that needs root and loop devices.
+# Emits an ext4 image directly. mmdebstrap can do that itself, which avoids
+# libguestfs: virt-make-fs builds an appliance from the host's kernel, and a
+# host without one in /boot — WSL, most containers — cannot run it.
+#
+# The result is a bare filesystem, not a partitioned disk. QEMU boots the kernel
+# out of it directly, which is enough to test the session model long before
+# bootloaders and partition tables are worth dealing with.
 #
 #   ./scripts/build-rootfs.sh --conch-deb dist/conch_0.1.0_amd64.deb
 #
@@ -18,9 +21,12 @@ ARCH="amd64"
 MIRROR="http://deb.debian.org/debian"
 SECURITY_MIRROR="http://security.debian.org/debian-security"
 CONCH_DEB=""
-OUT="$REPO_ROOT/dist/conchix-rootfs.tar"
+OUT="$REPO_ROOT/dist/conchix.ext4"
+BOOT_DIR="$REPO_ROOT/dist/boot"
+SIZE="8G"
 CONCH_USER="conch"
 CONCH_TTY="tty1"
+FORMAT="ext4"
 
 usage() {
     cat <<'EOF'
@@ -31,7 +37,9 @@ Usage: build-rootfs.sh --conch-deb <path> [options]
   --arch <arch>        Debian architecture (default: amd64)
   --user <name>        account Conch runs as (default: conch)
   --tty <ttyN>         tty kmscon takes over (default: tty1)
-  --out <path>         output tarball (default: dist/conchix-rootfs.tar)
+  --size <size>        grow the filesystem to this size (default: 8G)
+  --format <fmt>       ext4 (default) or tar, for inspecting the tree
+  --out <path>         output image (default: dist/conchix.ext4)
 EOF
 }
 
@@ -42,6 +50,8 @@ while [[ $# -gt 0 ]]; do
         --arch) ARCH="$2"; shift 2 ;;
         --user) CONCH_USER="$2"; shift 2 ;;
         --tty) CONCH_TTY="$2"; shift 2 ;;
+        --size) SIZE="$2"; shift 2 ;;
+        --format) FORMAT="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
@@ -59,36 +69,48 @@ if [[ ! -f "$CONCH_DEB" ]]; then
     exit 1
 fi
 
+case "$FORMAT" in
+    ext4|tar) ;;
+    *) echo "error: --format must be ext4 or tar" >&2; exit 1 ;;
+esac
+
 if ! command -v mmdebstrap >/dev/null 2>&1; then
     echo "error: mmdebstrap not installed (apt-get install mmdebstrap)" >&2
     exit 1
 fi
 
 CONCH_DEB="$(cd "$(dirname "$CONCH_DEB")" && pwd)/$(basename "$CONCH_DEB")"
-mkdir -p "$(dirname "$OUT")"
+CONCH_DEB_NAME="$(basename "$CONCH_DEB")"
 
-# Packages, minus comments and blanks.
-PACKAGES="$(grep -vE '^\s*(#|$)' "$REPO_ROOT/image/packages.list" | tr '\n' ',' | sed 's/,$//')"
+mkdir -p "$(dirname "$OUT")" "$BOOT_DIR"
+rm -rf "${BOOT_DIR:?}/"*
 
-echo ":: suite=$SUITE arch=$ARCH user=$CONCH_USER tty=$CONCH_TTY"
-echo ":: conch=$(basename "$CONCH_DEB")"
+# Packages, minus comments and blanks. Carriage returns would become part of a
+# package name and apt would fail to resolve it; .gitattributes pins these files
+# to LF, and this strips any that slip through anyway.
+PACKAGES="$(tr -d '\r' < "$REPO_ROOT/image/packages.list" | grep -vE '^\s*(#|$)' | tr '\n' ',' | sed 's/,$//')"
 
-# kmscon is not in trixie proper — only in trixie-backports — so the backports
-# source is added and kmscon is pulled from it explicitly with -t. Backports
-# carry a low pin by default, so nothing else is dragged forward.
+echo ":: suite=$SUITE arch=$ARCH user=$CONCH_USER tty=$CONCH_TTY format=$FORMAT"
+echo ":: conch=$CONCH_DEB_NAME"
+
+# kmscon is not in trixie proper, only in trixie-backports, so the backports
+# source is added and kmscon pulled from it explicitly with -t. Backports carry a
+# low pin, so nothing else is dragged forward by its presence.
 mmdebstrap \
     --arch="$ARCH" \
     --variant=important \
+    --format="$FORMAT" \
     --include="$PACKAGES" \
     --components=main \
     --customize-hook='copy-in '"$CONCH_DEB"' /tmp' \
     --customize-hook='chroot "$1" apt-get update' \
     --customize-hook='chroot "$1" apt-get install -y -t '"$SUITE"'-backports kmscon' \
-    --customize-hook='chroot "$1" sh -c "apt-get install -y /tmp/$(basename '"$CONCH_DEB"')"' \
+    --customize-hook='chroot "$1" apt-get install -y /tmp/'"$CONCH_DEB_NAME" \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/kmscon/kmscon.conf /etc/kmscon' \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/branding/os-release /etc' \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/branding/issue /etc' \
     --customize-hook='CONCH_USER='"$CONCH_USER"' CONCH_TTY='"$CONCH_TTY"' '"$REPO_ROOT"'/config/hooks/customize.sh "$1"' \
+    --customize-hook='copy-out /boot '"$BOOT_DIR" \
     "$SUITE" \
     "$OUT" \
     "deb $MIRROR $SUITE main" \
@@ -96,6 +118,21 @@ mmdebstrap \
     "deb $MIRROR $SUITE-backports main" \
     "deb $SECURITY_MIRROR $SUITE-security main"
 
+# mmdebstrap sizes an ext4 image about 90% full, which leaves no room to install
+# anything from inside Conch. Grow it before first boot.
+if [[ "$FORMAT" == "ext4" ]]; then
+    echo ":: growing $(basename "$OUT") to $SIZE"
+    truncate -s "$SIZE" "$OUT"
+    e2fsck -fp "$OUT" || true
+    resize2fs "$OUT"
+fi
+
+KERNEL="$(find "$BOOT_DIR" -name 'vmlinuz-*' | sort | tail -1 || true)"
+if [[ -z "$KERNEL" ]]; then
+    echo "warning: no kernel copied out of /boot; boot-test.sh will not work" >&2
+fi
+
 echo
 echo ":: built $OUT ($(du -h "$OUT" | cut -f1))"
-echo ":: boot it with ./scripts/boot-test.sh --rootfs $OUT"
+echo ":: boot files in $BOOT_DIR"
+echo ":: boot it with ./scripts/boot-test.sh"

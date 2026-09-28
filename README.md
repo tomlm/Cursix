@@ -139,14 +139,25 @@ and partition tables.
 # 1. the package (needs a Conch checkout)
 ./packaging/build-deb.sh --version 0.1.0 --conch-src ../Conch
 
-# 2. the rootfs
+# 2. the filesystem image
 ./scripts/build-rootfs.sh --conch-deb dist/conch_0.1.0_amd64.deb
 
 # 3. boot it
-./scripts/boot-test.sh --rootfs dist/conchix-rootfs.tar
+./scripts/boot-test.sh
 ```
 
-Needs `mmdebstrap`, and for the boot test `qemu-system-x86` and `libguestfs-tools`.
+On Debian or Ubuntu, including WSL:
+
+```sh
+sudo apt-get install -y mmdebstrap qemu-system-x86
+sudo usermod -aG kvm "$USER"    # then restart the shell, or `wsl --shutdown`
+```
+
+`mmdebstrap` emits the ext4 image itself, so libguestfs is not needed — which
+matters on a host with no kernel in `/boot`, such as WSL, where its appliance
+cannot be built. Unprivileged builds need `/etc/subuid` and `/etc/subgid` entries
+for your user, which Debian and Ubuntu set up by default.
+
 Without `/dev/kvm` it still boots, slowly. `--serial` gives a headless boot whose
 messages land on the terminal, which is the only way to see failures happening
 before kmscon starts.

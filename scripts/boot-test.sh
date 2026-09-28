@@ -1,122 +1,109 @@
 #!/usr/bin/env bash
 #
-# Boots a Conchix rootfs in QEMU.
+# Boots a Conchix filesystem image in QEMU.
 #
-# Boots the kernel directly out of the rootfs rather than installing a
-# bootloader, so this works on a plain tarball and tests the thing actually
-# worth testing first: that the machine comes up, kmscon takes the tty, and
-# login offers a shell.
+# Boots the kernel directly rather than installing a bootloader, so this works on
+# the bare ext4 image build-rootfs.sh produces and tests the thing worth testing
+# first: that the machine comes up, kmscon takes the tty, login works, and Conch
+# starts as the user's shell.
 #
-# kmscon needs KMS, so the graphical console is where Conch will appear.
-# --serial additionally wires a serial console, which is the only way to read
-# boot messages when something fails before kmscon starts.
-#
-#   ./scripts/boot-test.sh --rootfs dist/conchix-rootfs.tar
+#   ./scripts/boot-test.sh                 # graphical console, where Conch appears
+#   ./scripts/boot-test.sh --serial        # headless, for reading boot failures
 #
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-ROOTFS=""
-DISK="$REPO_ROOT/dist/conchix-boot.img"
-SIZE="4G"
+IMAGE="$REPO_ROOT/dist/conchix.ext4"
+BOOT_DIR="$REPO_ROOT/dist/boot"
 MEMORY="2048"
+CPUS="2"
 SERIAL_ONLY="no"
-KEEP="no"
 
 usage() {
     cat <<'EOF'
-Usage: boot-test.sh --rootfs <tarball> [options]
+Usage: boot-test.sh [options]
 
-  --rootfs <path>   rootfs tarball from build-rootfs.sh (required)
-  --disk <path>     scratch disk image to build (default: dist/conchix-boot.img)
-  --size <size>     disk size (default: 4G)
+  --image <path>    ext4 image from build-rootfs.sh (default: dist/conchix.ext4)
+  --boot <dir>      directory holding vmlinuz/initrd (default: dist/boot)
   --memory <MB>     guest memory (default: 2048)
-  --serial          headless; boot messages on the terminal, no KMS console
-  --keep            reuse an existing disk instead of rebuilding it
+  --cpus <n>        guest cpus (default: 2)
+  --serial          headless; boot messages on this terminal, no KMS console
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --rootfs) ROOTFS="$2"; shift 2 ;;
-        --disk) DISK="$2"; shift 2 ;;
-        --size) SIZE="$2"; shift 2 ;;
+        --image) IMAGE="$2"; shift 2 ;;
+        --boot) BOOT_DIR="$2"; shift 2 ;;
         --memory) MEMORY="$2"; shift 2 ;;
+        --cpus) CPUS="$2"; shift 2 ;;
         --serial) SERIAL_ONLY="yes"; shift ;;
-        --keep) KEEP="yes"; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
     esac
 done
 
-if [[ -z "$ROOTFS" ]]; then
-    echo "error: --rootfs is required" >&2
-    usage
+if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
+    echo "error: qemu-system-x86_64 not installed (apt-get install qemu-system-x86)" >&2
     exit 1
 fi
 
-for tool in qemu-system-x86_64 virt-make-fs; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        echo "error: $tool not installed" >&2
-        echo "  apt-get install qemu-system-x86 libguestfs-tools" >&2
-        exit 1
-    fi
-done
-
-mkdir -p "$(dirname "$DISK")"
-
-# virt-make-fs builds the filesystem without root or loop devices, which keeps
-# this runnable as an ordinary user.
-if [[ "$KEEP" != "yes" || ! -f "$DISK" ]]; then
-    echo ":: building $DISK from $ROOTFS"
-    rm -f "$DISK"
-    virt-make-fs --format=raw --type=ext4 --size="$SIZE" "$ROOTFS" "$DISK"
+if [[ ! -f "$IMAGE" ]]; then
+    echo "error: $IMAGE not found; run build-rootfs.sh first" >&2
+    exit 1
 fi
 
-# The kernel and initrd have to come out of the image, since nothing installed
-# a bootloader to find them.
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
-
-echo ":: extracting kernel and initrd"
-tar -xf "$ROOTFS" -C "$WORK" --wildcards './boot/vmlinuz-*' './boot/initrd.img-*' 2>/dev/null \
-  || tar -xf "$ROOTFS" -C "$WORK" --wildcards 'boot/vmlinuz-*' 'boot/initrd.img-*'
-
-KERNEL="$(find "$WORK/boot" -name 'vmlinuz-*' | sort | tail -1)"
-INITRD="$(find "$WORK/boot" -name 'initrd.img-*' | sort | tail -1)"
+KERNEL="$(find "$BOOT_DIR" -name 'vmlinuz-*' 2>/dev/null | sort | tail -1 || true)"
+INITRD="$(find "$BOOT_DIR" -name 'initrd.img-*' 2>/dev/null | sort | tail -1 || true)"
 
 if [[ -z "$KERNEL" || -z "$INITRD" ]]; then
-    echo "error: no kernel/initrd in the rootfs; is linux-image-amd64 in packages.list?" >&2
+    echo "error: no kernel/initrd under $BOOT_DIR" >&2
+    echo "  build-rootfs.sh copies them out of the image; is linux-image-amd64 in packages.list?" >&2
     exit 1
 fi
 
+echo ":: image   $(basename "$IMAGE") ($(du -h "$IMAGE" | cut -f1))"
 echo ":: kernel  $(basename "$KERNEL")"
 echo ":: initrd  $(basename "$INITRD")"
 
 QEMU_ARGS=(
     -m "$MEMORY"
-    -smp 2
-    -drive "file=$DISK,format=raw,if=virtio"
+    -smp "$CPUS"
+    -drive "file=$IMAGE,format=raw,if=virtio"
     -kernel "$KERNEL"
     -initrd "$INITRD"
     -netdev user,id=net0
     -device virtio-net-pci,netdev=net0
 )
 
-# KVM when the host offers it; without it this is slow but still boots.
-if [[ -e /dev/kvm && -r /dev/kvm ]]; then
+# Without KVM this still boots, slowly enough to be annoying but not useless.
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then
     QEMU_ARGS+=(-enable-kvm -cpu host)
+    echo ":: kvm     enabled"
 else
-    echo ":: /dev/kvm unavailable — emulating, expect this to be slow"
+    echo ":: kvm     unavailable — emulating, expect this to be slow"
+    if [[ -e /dev/kvm ]]; then
+        echo "           (/dev/kvm exists but is not accessible; try: sudo usermod -aG kvm \$USER)"
+    fi
 fi
 
+# The image is a bare filesystem with no partition table, so the root device is
+# the whole disk rather than a partition on it.
 if [[ "$SERIAL_ONLY" == "yes" ]]; then
-    QEMU_ARGS+=(-nographic -append "root=/dev/vda rw console=ttyS0 systemd.log_level=info")
+    QEMU_ARGS+=(
+        -nographic
+        -append "root=/dev/vda rw console=ttyS0 systemd.log_level=info"
+    )
 else
-    # virtio-gpu gives kmscon the KMS device it needs.
-    QEMU_ARGS+=(-device virtio-gpu-pci -serial mon:stdio -append "root=/dev/vda rw console=tty1 console=ttyS0")
+    # kmscon needs a KMS device; virtio-gpu provides one. Boot messages are
+    # mirrored to this terminal so a failure before kmscon starts is still visible.
+    QEMU_ARGS+=(
+        -device virtio-gpu-pci
+        -serial mon:stdio
+        -append "root=/dev/vda rw console=tty1 console=ttyS0"
+    )
 fi
 
-echo ":: starting qemu"
+echo ":: starting qemu (Ctrl-A X to quit a serial console)"
 exec qemu-system-x86_64 "${QEMU_ARGS[@]}"
