@@ -17,7 +17,22 @@ util-linux
 
 # --- console -----------------------------------------------------------------
 # kmscon itself comes from trixie-backports; see build-rootfs.sh.
+#
+# kmscon renders through pango and fontconfig, so it falls back across every
+# installed face. What it cannot do is invent a glyph nothing provides.
+#
+# fonts-dejavu-core covers the terminal itself and, via DejaVu Sans rather than
+# DejaVu Sans Mono, the U+2630 menu glyph. It does not cover the window chrome
+# Consolonia asks for -- U+1F5D5 MINIMIZE, U+1F5D6 MAXIMIZE, U+1F5D7 OVERLAP and
+# U+1F5D9 CANCELLATION X -- which sit in Miscellaneous Symbols and Pictographs.
+# Without them the title bar renders as tofu boxes.
+#
+# No Linux distribution ships those by default; on a desktop they usually arrive
+# from the terminal emulator's own fallback. fonts-symbola is the smallest thing
+# in main that has all four: 3.1MB installed, verified with fc-query against the
+# actual .deb before choosing it. fonts-unifont also works but is 32MB.
 fonts-dejavu-core
+fonts-symbola
 console-setup
 kbd
 locales
