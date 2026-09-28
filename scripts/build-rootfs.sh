@@ -2,9 +2,13 @@
 #
 # Builds a Conchix root filesystem with mmdebstrap.
 #
-# Emits an ext4 image directly. mmdebstrap can do that itself, which avoids
+# Emits a filesystem image directly. mmdebstrap can do that itself, which avoids
 # libguestfs: virt-make-fs builds an appliance from the host's kernel, and a
 # host without one in /boot — WSL, most containers — cannot run it.
+#
+# Which filesystems are on offer depends on the mmdebstrap version: 1.4.3, which
+# Ubuntu 24.04 ships, does ext2 but not ext4. The supported list is read back
+# from mmdebstrap rather than assumed.
 #
 # The result is a bare filesystem, not a partitioned disk. QEMU boots the kernel
 # out of it directly, which is enough to test the session model long before
@@ -21,12 +25,12 @@ ARCH="amd64"
 MIRROR="http://deb.debian.org/debian"
 SECURITY_MIRROR="http://security.debian.org/debian-security"
 CONCH_DEB=""
-OUT="$REPO_ROOT/dist/conchix.ext4"
+OUT=""
 BOOT_DIR="$REPO_ROOT/dist/boot"
 SIZE="8G"
 CONCH_USER="conch"
 CONCH_TTY="tty1"
-FORMAT="ext4"
+FORMAT=""
 
 usage() {
     cat <<'EOF'
@@ -38,8 +42,8 @@ Usage: build-rootfs.sh --conch-deb <path> [options]
   --user <name>        account Conch runs as (default: conch)
   --tty <ttyN>         tty kmscon takes over (default: tty1)
   --size <size>        grow the filesystem to this size (default: 8G)
-  --format <fmt>       ext4 (default) or tar, for inspecting the tree
-  --out <path>         output image (default: dist/conchix.ext4)
+  --format <fmt>       ext4, ext2 or tar; default is the best this mmdebstrap has
+  --out <path>         output image (default: dist/conchix.<format>)
 EOF
 }
 
@@ -69,14 +73,40 @@ if [[ ! -f "$CONCH_DEB" ]]; then
     exit 1
 fi
 
-case "$FORMAT" in
-    ext4|tar) ;;
-    *) echo "error: --format must be ext4 or tar" >&2; exit 1 ;;
-esac
-
 if ! command -v mmdebstrap >/dev/null 2>&1; then
     echo "error: mmdebstrap not installed (apt-get install mmdebstrap)" >&2
     exit 1
+fi
+
+# An invalid format makes mmdebstrap print the list it accepts and exit before
+# doing any work, which is the only place that list is available.
+# The probe deliberately fails, so its status must not reach set -e.
+SUPPORTED_FORMATS="$(mmdebstrap --format=__probe__ 2>&1 | sed -n 's/^E: invalid format\. Choose from //p' | tr -d ' ' || true)"
+if [[ -z "$SUPPORTED_FORMATS" ]]; then
+    SUPPORTED_FORMATS="tar,ext2"
+fi
+
+format_supported() {
+    case ",${SUPPORTED_FORMATS}," in
+        *",$1,"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+if [[ -z "$FORMAT" ]]; then
+    # ext4 where it exists, ext2 otherwise. For a boot test the difference is
+    # journalling, which nothing here depends on.
+    if format_supported ext4; then FORMAT="ext4"; else FORMAT="ext2"; fi
+fi
+
+if ! format_supported "$FORMAT"; then
+    echo "error: this mmdebstrap ($(mmdebstrap --version 2>/dev/null | head -1)) does not support --format=$FORMAT" >&2
+    echo "  it accepts: ${SUPPORTED_FORMATS//,/, }" >&2
+    exit 1
+fi
+
+if [[ -z "$OUT" ]]; then
+    OUT="$REPO_ROOT/dist/conchix.$FORMAT"
 fi
 
 CONCH_DEB="$(cd "$(dirname "$CONCH_DEB")" && pwd)/$(basename "$CONCH_DEB")"
@@ -120,7 +150,7 @@ mmdebstrap \
 
 # mmdebstrap sizes an ext4 image about 90% full, which leaves no room to install
 # anything from inside Conch. Grow it before first boot.
-if [[ "$FORMAT" == "ext4" ]]; then
+if [[ "$FORMAT" == ext* ]]; then
     echo ":: growing $(basename "$OUT") to $SIZE"
     truncate -s "$SIZE" "$OUT"
     e2fsck -fp "$OUT" || true
