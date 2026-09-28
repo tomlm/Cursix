@@ -146,7 +146,13 @@ else
     # quiet keeps the screen clear for what the machine actually wants to say —
     # the account prompt on a first boot, the login after that. The serial line
     # still carries everything, so --serial remains the place to diagnose a boot.
+    #
+    # -vga none leaves virtio-gpu as the only display. Without it QEMU also
+    # creates its default VGA adapter, so the guest sees two DRM devices and
+    # kmscon picks whichever it finds first — in practice the emulated bochs
+    # card, which is the slower of the two to blit into.
     QEMU_ARGS+=(
+        -vga none
         -device "virtio-gpu-pci"
         -serial "mon:stdio"
         -append "root=/dev/vda rw console=ttyS0 console=tty1 quiet loglevel=3"
