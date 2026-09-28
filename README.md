@@ -2,10 +2,10 @@
 
 Pronounced *conk-ix*.
 
-A minimal Debian distribution that boots straight to [kmscon](https://www.freedesktop.org/wiki/Software/kmscon/)
-with [Conch](https://github.com/tomlm/Conch) as the windowing shell. No X, no Wayland,
-no desktop environment — the console *is* the desktop, and terminal applications are
-the apps.
+A minimal Debian distribution that boots to [kmscon](https://www.freedesktop.org/wiki/Software/kmscon/),
+logs in, and runs [Conch](https://github.com/tomlm/Conch) as the windowing shell. No X,
+no Wayland, no desktop environment — the console *is* the desktop, and terminal
+applications are the apps.
 
 ## Status
 
@@ -15,7 +15,7 @@ Early. **Nothing boots yet.**
 |---|---|
 | Debian packaging (`packaging/`) | working — builds `conch_<version>_<arch>.deb` |
 | Image recipe | not started — nothing blocks it |
-| kmscon / autologin config | not started |
+| kmscon / login config | not started |
 | QEMU boot test | not started |
 
 ## How this relates to Conch
@@ -96,28 +96,51 @@ Not defects:
 - `systemd-service-file-refers-to-unusual-wantedby-target getty.target` — that is the
   point of the unit.
 
+## Session model
+
+kmscon replaces getty on a tty, authenticates through `/bin/login -p`, and the login
+shell is Conch. **Conch runs as the logged-in user, never as root.**
+
+This is kmscon's out-of-the-box behaviour: `/bin/login -p` is already its default login
+program, so nothing has to be overridden to get it. Autologin would be the deviation.
+
+It is also why there is no privilege machinery here — no sudoers drop-in, no polkit, no
+helper daemon. A registration that installs with `sudo apt-get` prompts for a password
+in its terminal window, and the user types it, exactly as in any terminal. Conch runs
+child processes on a real pty, so an interactive prompt works. The user needs to be in
+the `sudo` group; anything installing per-user, such as `dotnet tool install -g`, needs
+no privileges at all.
+
+Two consequences worth knowing:
+
+- **Exiting Conch is a logout.** kmscon respawns the login prompt, which is correct
+  rather than a dead console. `conch@.service`'s `Restart=always` exists for the case
+  where Conch is an init-managed session instead of a login shell, and is not the path
+  this image takes.
+- **Physical access does not grant a session.** If that tradeoff is ever unwanted — a
+  kiosk that boots to a usable screen with no interaction — autologin *as the same
+  unprivileged user* gets it, and still keeps the shell out of root. That is a change
+  to this recipe, not a different design.
+
 ## Planned layout
 
 ```
 packaging/    Debian package (done)
 image/        image recipe and package selection
-config/       kmscon, getty autologin, os-release, issue, motd
+config/       kmscon, login, os-release, issue, motd
 scripts/      build and QEMU boot-test entry points
 docs/         design notes
 ```
 
 ## Open questions
 
-- **Which user runs the shell.** kmscon has to log in as someone, and that choice is
-  the privilege model. As root, the registrations' `sudo apt-get` lines just work, at
-  the cost of a shell running as root — which is what the package currently assumes,
-  there being no dedicated `conch` user. As an unprivileged user, either they type a
-  password into the install window (Conch runs the command in a real pty, so an
-  interactive prompt already works), or the image adds a sudoers rule scoped to apt,
-  or goes further with polkit or a privileged helper. A decision to encode, not a
-  prerequisite: the recipe can start with root and tighten later.
-- **Debian base.** trixie vs testing pins the `libssl`/`libicu` alternatives in
-  `packaging/debian/control.in`.
+- **Debian base, and where kmscon comes from.** kmscon is *not* in trixie proper. It is
+  in `trixie-backports` (10.0.1), bookworm (9.0.0), and forky/testing and sid (10.0.3).
+  So trixie means enabling backports for one package; forky gets 10.0.3 from main but is
+  a moving target. The choice also pins the `libssl`/`libicu` alternatives in
+  `packaging/debian/control.in`, which currently cover trixie.
+- **The user account.** Whether the image ships a fixed default user or creates one on
+  first boot, and how its password is set.
 - **Catalog.** Baked into the image, pinned to a revision, or fetched at runtime.
 - **Startup time.** Conch takes ~12 s from process start to catalog load on Linux,
   against ~1–2 s on Windows. Measured under a synthetic pty, so it needs confirming on
