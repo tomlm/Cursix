@@ -18,12 +18,26 @@ applications are the apps.
 | Rootfs recipe (`scripts/build-rootfs.sh`) | working — 878 MB image in ~210 s |
 | kmscon / login config (`config/`) | working — `kmsconvt@tty1` starts, login prompt appears |
 | QEMU boot test (`scripts/boot-test.sh`) | working |
-| Conch launching on login | not yet confirmed |
+| Conch launching on login | working — verified over the serial console |
+| kmscon rendering | not yet looked at |
 | Bootable disk image | not started |
 
-A trixie image builds unprivileged, boots to `graphical.target` under QEMU with
-kmscon holding tty1, and offers a login prompt. What has not been watched happen is
-the last link: logging in and getting Conch rather than an error.
+A trixie image builds unprivileged in about 210 seconds, boots to
+`graphical.target` under QEMU in roughly six, and logging in as `conch` runs
+through the forced password change and lands in Conch:
+
+```
+conchix login: conch
+Password:
+You are required to change your password immediately (administrator enforced).
+...
+👨‍👩‍👧‍👦 WindowConch        Run  Tools
+```
+
+That was driven over the serial console, so it proves the session chain — kmscon or
+getty, `/bin/login -p`, the login shell being Conch — but says nothing about how
+Conch looks on kmscon's own KMS console. Run `boot-test.sh` without `--serial` to
+see that.
 
 ## How this relates to Conch
 
