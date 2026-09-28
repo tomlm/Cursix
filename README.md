@@ -149,7 +149,7 @@ and partition tables.
 On Debian or Ubuntu, including WSL:
 
 ```sh
-sudo apt-get install -y mmdebstrap qemu-system-x86
+sudo apt-get install -y mmdebstrap genext2fs qemu-system-x86
 sudo usermod -aG kvm "$USER"    # then restart the shell, or `wsl --shutdown`
 ```
 

@@ -109,6 +109,24 @@ if [[ -z "$OUT" ]]; then
     OUT="$REPO_ROOT/dist/conchix.$FORMAT"
 fi
 
+# mmdebstrap shells out for the filesystem itself, and only says so after it has
+# already started. Check here so a missing package is reported in a second
+# rather than after a bootstrap.
+case "$FORMAT" in
+    ext2|ext4)
+        if ! command -v genext2fs >/dev/null 2>&1; then
+            echo "error: --format=$FORMAT needs genext2fs (apt-get install genext2fs)" >&2
+            exit 1
+        fi
+        ;;
+    squashfs)
+        if ! command -v mksquashfs >/dev/null 2>&1; then
+            echo "error: --format=squashfs needs mksquashfs (apt-get install squashfs-tools)" >&2
+            exit 1
+        fi
+        ;;
+esac
+
 CONCH_DEB="$(cd "$(dirname "$CONCH_DEB")" && pwd)/$(basename "$CONCH_DEB")"
 CONCH_DEB_NAME="$(basename "$CONCH_DEB")"
 
