@@ -33,6 +33,10 @@ util-linux
 # actual .deb before choosing it. fonts-unifont also works but is 32MB.
 fonts-dejavu-core
 fonts-symbola
+
+# Powerline separators and branch/line-number symbols, used by a lot of TUI
+# prompts and status lines. 26KB, so there is no argument against it.
+fonts-powerline
 console-setup
 kbd
 locales
