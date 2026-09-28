@@ -136,10 +136,16 @@ if [[ "$SERIAL_ONLY" == "yes" ]]; then
 else
     # kmscon needs a KMS device; virtio-gpu provides one. Boot messages are
     # mirrored to this terminal so a failure before kmscon starts is still visible.
+    #
+    # tty1 comes last on purpose. The kernel makes the final console= the primary
+    # /dev/console, and anything that talks to the console rather than to a getty
+    # — the first-boot account setup, most obviously — follows it. With ttyS0 last
+    # the setup prompts land in the launching terminal while the QEMU window sits
+    # at a blank screen waiting for an answer that appears to be nowhere.
     QEMU_ARGS+=(
         -device "virtio-gpu-pci"
         -serial "mon:stdio"
-        -append "root=/dev/vda rw console=tty1 console=ttyS0"
+        -append "root=/dev/vda rw console=ttyS0 console=tty1"
     )
 fi
 
