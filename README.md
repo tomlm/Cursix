@@ -41,7 +41,7 @@ login: pam_unix(login:session): session opened for user tom(uid=1000)
 ```
 
 That was driven over the serial console, so it proves the session chain — kmscon or
-getty, `/bin/login -p`, the login shell being Conch — but says nothing about how
+getty, agetty and login, the login shell being Conch — but says nothing about how
 Conch looks on kmscon's own KMS console. Run `boot-test.sh` without `--serial` to
 see that.
 
@@ -125,11 +125,22 @@ Not defects:
 
 ## Session model
 
-kmscon replaces getty on a tty, authenticates through `/bin/login -p`, and the login
-shell is Conch. **Conch runs as the logged-in user, never as root.**
+kmscon replaces getty on a tty, something authenticates, and the login shell is Conch.
+**Conch runs as the logged-in user, never as root.**
 
-This is kmscon's out-of-the-box behaviour: `/bin/login -p` is already its default login
-program, so nothing has to be overridden to get it. Autologin would be the deviation.
+The chain is **kmscon → agetty → login → Conch**. kmscon's own default login program is
+`/bin/login -p`, but the Debian package's `kmsconvt@.service` passes one explicitly:
+
+```
+ExecStart=kmscon --vt=%I --no-switchvt --login -- /sbin/agetty ... $TERM
+```
+
+and a command-line option beats `kmscon.conf`. agetty is visible from outside: it prints
+`/etc/issue` before the prompt and `login(1)` does not, so `Conchix pts/0` above
+`conchix login:` is agetty asking. To change the login program, override `ExecStart` with
+a drop-in for `kmsconvt@.service` rather than setting `login=` in `kmscon.conf`.
+
+Either way it is a real login, and autologin would be the deviation.
 
 ### The account
 
