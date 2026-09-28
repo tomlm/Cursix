@@ -1,0 +1,36 @@
+# Image build outputs
+*.iso
+*.img
+*.img.*
+*.qcow2
+*.tar
+*.tar.*
+*.deb
+*.buildinfo
+*.changes
+
+# Build trees and caches
+/build/
+/out/
+/cache/
+/chroot/
+/rootfs/
+/.rootfs/
+/mmdebstrap-cache/
+/apt-cache/
+
+# live-build scratch
+/.build/
+/binary/
+/local/
+/config/includes.chroot/opt/conch/
+
+# Locally staged Conch payload (dev path; see README)
+/payload/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
