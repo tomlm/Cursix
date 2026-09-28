@@ -242,10 +242,19 @@ scripts/      rootfs build and QEMU boot test
 - **Networking.** systemd-networkd with DHCP, which means no interactive wifi picker.
   Fine for a wired VM, probably not for a laptop.
 - **Catalog.** Baked into the image, pinned to a revision, or fetched at runtime.
-- **Startup time.** Conch takes ~12 s from process start to catalog load on Linux,
-  against ~1–2 s on Windows. Measured under a synthetic pty, so it needs confirming on
-  a real console — but it matters for something that boots into this.
+- **Rendering speed.** Drawing is sluggish under QEMU. Two causes were self-inflicted
+  and are fixed — `hwaccel` was on, which kmscon warns slows rendering without capable
+  hardware, and the boot test presented two GPUs so kmscon chose the emulated one.
+  Whether anything remains after that, and whether it is kmscon or Conch's own redraw,
+  is answered by comparing the login prompt with Conch: the prompt is kmscon alone.
 - **Recovery.** What the machine does when the shell exits or crashes.
+
+Settled:
+
+- **Startup time.** An earlier note here claimed Conch took ~12 s to start on Linux
+  against ~1–2 s on Windows. It does not. That measurement came from running Conch
+  under `script` in WSL to capture its output, and the pty was the cost. Booted
+  normally it starts promptly.
 
 ## License
 
