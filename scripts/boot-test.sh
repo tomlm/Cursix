@@ -73,8 +73,8 @@ QEMU_ARGS=(
     -drive "file=$IMAGE,format=raw,if=virtio"
     -kernel "$KERNEL"
     -initrd "$INITRD"
-    -netdev user,id=net0
-    -device virtio-net-pci,netdev=net0
+    -netdev "user,id=net0"
+    -device "virtio-net-pci,netdev=net0"
 )
 
 # Without KVM this still boots, slowly enough to be annoying but not useless.
@@ -99,8 +99,8 @@ else
     # kmscon needs a KMS device; virtio-gpu provides one. Boot messages are
     # mirrored to this terminal so a failure before kmscon starts is still visible.
     QEMU_ARGS+=(
-        -device virtio-gpu-pci
-        -serial mon:stdio
+        -device "virtio-gpu-pci"
+        -serial "mon:stdio"
         -append "root=/dev/vda rw console=tty1 console=ttyS0"
     )
 fi
