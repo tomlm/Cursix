@@ -33,6 +33,24 @@ chroot "$ROOT" systemctl enable conchix-firstboot.service
 chroot "$ROOT" systemctl disable "getty@${CONCH_TTY}.service" || true
 chroot "$ROOT" systemctl enable "kmsconvt@${CONCH_TTY}.service"
 
+# Draw the mouse pointer in software.
+#
+# Consolonia leaves the pointer to the terminal whenever the console looks like a
+# GUI terminal, which it decides from DISPLAY being set or the output not being a
+# tty. kmscon satisfies that test -- it presents as a pts with TERM=xterm-256color
+# -- so Consolonia assumes a pointer is already being drawn for it. What kmscon
+# actually has is a hardware DRM cursor plane, which is not the same thing and does
+# not behave like a windowing pointer.
+#
+# Read by /usr/bin/conch, which is a login shell here and so receives no arguments
+# of its own, and by conch@.service, which already declares this as its
+# EnvironmentFile.
+cat > "$ROOT/etc/default/conch" <<'DEFAULTS'
+# Arguments passed to Conch by /usr/bin/conch and conch@.service.
+CONCH_ARGS="--software-cursor"
+DEFAULTS
+chmod 0644 "$ROOT/etc/default/conch"
+
 # ------------------------------------------------------------------ locale ---
 # UTF-8 is not optional here: Conch draws its windows with box-drawing
 # characters, and the app catalog is full of TUIs that assume it.

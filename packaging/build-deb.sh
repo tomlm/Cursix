@@ -120,7 +120,12 @@ chmod 0755 "$ROOT/usr/lib/conch/Conch"
 # payload directory so the seeded Tools catalog is found.
 cat > "$ROOT/usr/bin/conch" <<'WRAPPER'
 #!/bin/sh
-exec /usr/lib/conch/Conch "$@"
+# Conch is a login shell here, and login(1) execs a login shell with no arguments
+# of its own, so anything the machine wants to pass has to come from config.
+# /etc/default/conch is the same file conch@.service reads as its EnvironmentFile.
+[ -r /etc/default/conch ] && . /etc/default/conch
+# CONCH_ARGS is deliberately unquoted: it is a list of arguments, not one argument.
+exec /usr/lib/conch/Conch ${CONCH_ARGS:-} "$@"
 WRAPPER
 chmod 0755 "$ROOT/usr/bin/conch"
 
