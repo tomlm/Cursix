@@ -14,18 +14,41 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-IMAGE="$REPO_ROOT/dist/conchix.ext4"
-BOOT_DIR="$REPO_ROOT/dist/boot"
+IMAGE=""
+BOOT_DIR=""
 MEMORY="2048"
 CPUS="2"
 SERIAL_ONLY="no"
+
+# Where build-rootfs.sh is likely to have left an image, best first. dist/ is the
+# default output, but it often sits on a small or slow filesystem — on WSL that is
+# the Windows drive — so a build is commonly redirected to ~/conchix instead.
+# Looking in both means the common case needs no flags at all.
+default_image() {
+    local candidate
+    for candidate in \
+        "$REPO_ROOT/dist/conchix.ext4" \
+        "$REPO_ROOT/dist/conchix.ext2" \
+        "$HOME/conchix/conchix.ext4" \
+        "$HOME/conchix/conchix.ext2"
+    do
+        # Size matters: a build that runs out of disk leaves a zero-byte image
+        # behind, and picking that up sends QEMU at an empty file instead of
+        # saying there is nothing to boot.
+        if [[ -f "$candidate" && "$(stat -c %s "$candidate" 2>/dev/null || echo 0)" -gt $((64 * 1024 * 1024)) ]]; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
 
 usage() {
     cat <<'EOF'
 Usage: boot-test.sh [options]
 
-  --image <path>    ext4 image from build-rootfs.sh (default: dist/conchix.ext4)
-  --boot <dir>      directory holding vmlinuz/initrd (default: dist/boot)
+  --image <path>    image from build-rootfs.sh (default: found in dist/ or ~/conchix)
+  --boot <dir>      directory holding vmlinuz/initrd (default: beside the image)
   --memory <MB>     guest memory (default: 2048)
   --cpus <n>        guest cpus (default: 2)
   --serial          headless; boot messages on this terminal, no KMS console
@@ -49,9 +72,24 @@ if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
     exit 1
 fi
 
+if [[ -z "$IMAGE" ]]; then
+    if ! IMAGE="$(default_image)"; then
+        echo "error: no image found in dist/ or ~/conchix" >&2
+        echo "  build one first:" >&2
+        echo "    ./scripts/build-rootfs.sh --conch-deb dist/conch_<version>_amd64.deb" >&2
+        echo "  or point at one with --image" >&2
+        exit 1
+    fi
+fi
+
 if [[ ! -f "$IMAGE" ]]; then
     echo "error: $IMAGE not found; run build-rootfs.sh first" >&2
     exit 1
+fi
+
+# The kernel is copied out beside the image, so follow it there unless told otherwise.
+if [[ -z "$BOOT_DIR" ]]; then
+    BOOT_DIR="$(dirname "$IMAGE")/boot"
 fi
 
 KERNEL="$(find "$BOOT_DIR" -name 'vmlinuz-*' 2>/dev/null | sort | tail -1 || true)"

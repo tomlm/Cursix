@@ -182,9 +182,16 @@ and partition tables.
 # 2. the filesystem image
 ./scripts/build-rootfs.sh --conch-deb dist/conch_0.1.0_amd64.deb
 
-# 3. boot it
+# 3. boot it — finds the image from step 2 on its own
 ./scripts/boot-test.sh
 ```
+
+A QEMU window opens and boots in a few seconds. On a fresh image the first thing
+it asks for is an account; after that it is an ordinary login, and logging in
+starts Conch.
+
+`--serial` instead gives a headless boot with the messages on your terminal, which
+is the only way to see anything that fails before kmscon takes the console.
 
 On Debian or Ubuntu, including WSL:
 
