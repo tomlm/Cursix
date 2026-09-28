@@ -30,6 +30,10 @@ sudo
 # --- network -----------------------------------------------------------------
 # systemd-networkd + resolved keeps this lighter than NetworkManager, at the
 # cost of no interactive wifi picker. Revisit if wifi becomes a requirement.
+#
+# resolved is its own package on Debian since bookworm and is not part of the
+# important variant, so it has to be asked for by name.
+systemd-resolved
 iproute2
 isc-dhcp-client
 ca-certificates
