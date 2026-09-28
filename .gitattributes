@@ -1,0 +1,12 @@
+* text=auto
+
+# Anything that runs on Linux must keep LF. A CRLF postinst or unit file is a
+# broken package: the shebang becomes "#!/bin/sh\r" and nothing executes.
+*.sh              text eol=lf
+*.service         text eol=lf
+packaging/debian/postinst  text eol=lf
+packaging/debian/prerm     text eol=lf
+packaging/debian/control*  text eol=lf
+packaging/debian/copyright text eol=lf
+*.yml             text eol=lf
+*.yaml            text eol=lf

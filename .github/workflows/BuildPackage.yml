@@ -1,0 +1,106 @@
+name: BuildPackage
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version (x.y.z)"
+        required: true
+        default: "0.1.0"
+      conch_ref:
+        description: "Conch ref to build from"
+        required: true
+        default: "main"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            rid: linux-x64
+          - arch: arm64
+            rid: linux-arm64
+
+    steps:
+      - name: Checkout Conchix
+        uses: actions/checkout@v4
+
+      - name: Checkout Conch
+        uses: actions/checkout@v4
+        with:
+          repository: tomlm/Conch
+          ref: ${{ inputs.conch_ref || 'main' }}
+          path: .conch
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${{ inputs.version }}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Conch self-contained
+        run: |
+          # Self-contained rather than the NuGet tool: an appliance should not have
+          # to carry the .NET runtime and SDK purely to start its shell.
+          dotnet publish .conch/src/Conch/Conch.csproj \
+            -c Release \
+            -r ${{ matrix.rid }} \
+            --self-contained true \
+            -p:Version=${{ steps.version.outputs.version }} \
+            -o publish/${{ matrix.arch }} \
+            --nologo
+
+      - name: Verify the seed catalog shipped
+        run: |
+          # Without it the image boots to a shell with an empty app list.
+          test -x publish/${{ matrix.arch }}/Conch
+          COUNT=$(ls publish/${{ matrix.arch }}/Tools/*.yml | wc -l)
+          echo "seed catalog: $COUNT registrations"
+          test "$COUNT" -gt 0
+
+      - name: Build .deb
+        run: |
+          # Invoked via bash rather than relying on the exec bit: git on Windows
+          # does not record mode changes, so a contributor can drop it silently.
+          bash ./packaging/build-deb.sh \
+            --version ${{ steps.version.outputs.version }} \
+            --arch ${{ matrix.arch }} \
+            --publish-dir publish/${{ matrix.arch }} \
+            --out dist
+
+      - name: Inspect package
+        run: |
+          DEB=dist/conch_${{ steps.version.outputs.version }}_${{ matrix.arch }}.deb
+          dpkg-deb -I "$DEB"
+          echo "--- payload entries ---"
+          dpkg-deb -c "$DEB" | wc -l
+
+      - name: Lint package
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lintian
+          lintian --no-tag-display-limit \
+            dist/conch_${{ steps.version.outputs.version }}_${{ matrix.arch }}.deb || true
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: conch-${{ steps.version.outputs.version }}-${{ matrix.arch }}-deb
+          path: dist/*.deb
+          if-no-files-found: error
