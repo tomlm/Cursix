@@ -31,6 +31,7 @@ SIZE="8G"
 CONCH_USER="conch"
 CONCH_TTY="tty1"
 FORMAT=""
+KEYRING=""
 
 usage() {
     cat <<'EOF'
@@ -43,6 +44,7 @@ Usage: build-rootfs.sh --conch-deb <path> [options]
   --tty <ttyN>         tty kmscon takes over (default: tty1)
   --size <size>        grow the filesystem to this size (default: 8G)
   --format <fmt>       ext4, ext2 or tar; default is the best this mmdebstrap has
+  --keyring <path>     archive keyring, if the host's predates the suite
   --out <path>         output image (default: dist/conchix.<format>)
 EOF
 }
@@ -56,6 +58,7 @@ while [[ $# -gt 0 ]]; do
         --tty) CONCH_TTY="$2"; shift 2 ;;
         --size) SIZE="$2"; shift 2 ;;
         --format) FORMAT="$2"; shift 2 ;;
+        --keyring) KEYRING="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
@@ -109,6 +112,18 @@ if [[ -z "$OUT" ]]; then
     OUT="$REPO_ROOT/dist/conchix.$FORMAT"
 fi
 
+# Verifying a Debian archive needs Debian's keyring, which an Ubuntu host does not
+# carry. Without it mmdebstrap's own first apt-get update fails with NO_PUBKEY,
+# which reads like a network fault rather than a missing package.
+if [[ -z "$KEYRING" && ! -f /usr/share/keyrings/debian-archive-keyring.gpg ]]; then
+    echo "error: /usr/share/keyrings/debian-archive-keyring.gpg is missing" >&2
+    echo "  bootstrapping Debian from a non-Debian host needs it:" >&2
+    echo "    apt-get install debian-archive-keyring" >&2
+    echo "  if it is installed and the suite is still reported unsigned, the" >&2
+    echo "  keyring predates the suite; pass a newer one with --keyring." >&2
+    exit 1
+fi
+
 # mmdebstrap shells out for the filesystem itself, and only says so after it has
 # already started. Check here so a missing package is reported in a second
 # rather than after a bootstrap.
@@ -144,7 +159,13 @@ echo ":: conch=$CONCH_DEB_NAME"
 # kmscon is not in trixie proper, only in trixie-backports, so the backports
 # source is added and kmscon pulled from it explicitly with -t. Backports carry a
 # low pin, so nothing else is dragged forward by its presence.
+MMDEBSTRAP_ARGS=()
+if [[ -n "$KEYRING" ]]; then
+    MMDEBSTRAP_ARGS+=(--keyring="$KEYRING")
+fi
+
 mmdebstrap \
+    ${MMDEBSTRAP_ARGS[@]+"${MMDEBSTRAP_ARGS[@]}"} \
     --arch="$ARCH" \
     --variant=important \
     --format="$FORMAT" \
