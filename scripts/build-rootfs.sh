@@ -32,6 +32,7 @@ CONCH_USER="conch"
 CONCH_TTY="tty1"
 FORMAT=""
 KEYRING=""
+BOOT_DIR_SET=""
 
 usage() {
     cat <<'EOF'
@@ -45,6 +46,7 @@ Usage: build-rootfs.sh --conch-deb <path> [options]
   --size <size>        grow the filesystem to this size (default: 8G)
   --format <fmt>       ext4, ext2 or tar; default is the best this mmdebstrap has
   --keyring <path>     archive keyring, if the host's predates the suite
+  --boot-dir <dir>     where to put kernel/initrd (default: beside the image)
   --out <path>         output image (default: dist/conchix.<format>)
 EOF
 }
@@ -60,6 +62,7 @@ while [[ $# -gt 0 ]]; do
         --format) FORMAT="$2"; shift 2 ;;
         --keyring) KEYRING="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
+        --boot-dir) BOOT_DIR="$2"; BOOT_DIR_SET=1; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
     esac
@@ -150,8 +153,34 @@ esac
 CONCH_DEB="$(cd "$(dirname "$CONCH_DEB")" && pwd)/$(basename "$CONCH_DEB")"
 CONCH_DEB_NAME="$(basename "$CONCH_DEB")"
 
-mkdir -p "$(dirname "$OUT")" "$BOOT_DIR"
+OUT_DIR="$(dirname "$OUT")"
+mkdir -p "$OUT_DIR"
+
+# Keep the kernel and initrd beside the image, so --out moves the whole build.
+if [[ -z "$BOOT_DIR_SET" ]]; then
+    BOOT_DIR="$OUT_DIR/boot"
+fi
+mkdir -p "$BOOT_DIR"
 rm -rf "${BOOT_DIR:?}/"*
+
+# The image is written in full before it is sparsified, so the shortfall shows up
+# minutes in, as a confusing ftruncate failure from genext2fs rather than
+# anything about disk space. Check first.
+AVAIL_KB="$(df -Pk "$OUT_DIR" | awk 'NR==2 {print $4}')"
+NEEDED_KB=$((3 * 1024 * 1024))
+if [[ -n "$AVAIL_KB" && "$AVAIL_KB" -lt "$NEEDED_KB" ]]; then
+    echo "error: only $((AVAIL_KB / 1024)) MB free on $OUT_DIR; the build needs about 3 GB" >&2
+    echo "  build somewhere roomier with --out, e.g. --out ~/conchix/conchix.ext2" >&2
+    exit 1
+fi
+
+# A Windows drive reached over 9p is both slow and easy to fill. Worth saying so
+# rather than letting it be discovered at the end of a bootstrap.
+OUT_FSTYPE="$(findmnt -no FSTYPE --target "$OUT_DIR" 2>/dev/null || true)"
+if [[ "$OUT_FSTYPE" == "9p" || "$OUT_FSTYPE" == "drvfs" || "$OUT_FSTYPE" == "cifs" ]]; then
+    echo ":: warning: $OUT_DIR is $OUT_FSTYPE; builds there are slow." >&2
+    echo "::          a native path via --out is considerably faster." >&2
+fi
 
 # Packages, minus comments and blanks. Carriage returns would become part of a
 # package name and apt would fail to resolve it; .gitattributes pins these files
