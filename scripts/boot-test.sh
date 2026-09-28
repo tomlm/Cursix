@@ -142,10 +142,14 @@ else
     # — the first-boot account setup, most obviously — follows it. With ttyS0 last
     # the setup prompts land in the launching terminal while the QEMU window sits
     # at a blank screen waiting for an answer that appears to be nowhere.
+    #
+    # quiet keeps the screen clear for what the machine actually wants to say —
+    # the account prompt on a first boot, the login after that. The serial line
+    # still carries everything, so --serial remains the place to diagnose a boot.
     QEMU_ARGS+=(
         -device "virtio-gpu-pci"
         -serial "mon:stdio"
-        -append "root=/dev/vda rw console=ttyS0 console=tty1"
+        -append "root=/dev/vda rw console=ttyS0 console=tty1 quiet loglevel=3"
     )
 fi
 

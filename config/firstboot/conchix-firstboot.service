@@ -21,9 +21,13 @@ ExecStart=/usr/lib/conchix/firstboot.sh
 # /dev/console rather than /dev/tty1, so this is visible wherever the machine's
 # console actually is. Hardcoding tty1 hides the prompts entirely on a headless
 # or serial-only box, which is the case where being unable to log in hurts most.
+#
+# StandardError has to reach the tty as well, not the journal. Both `read -p` and
+# passwd write their prompts to stderr, so sending it to the journal leaves the
+# banner on screen above a program that is silently waiting to be answered.
 StandardInput=tty
 StandardOutput=tty
-StandardError=journal
+StandardError=tty
 TTYPath=/dev/console
 TTYReset=yes
 TTYVHangup=yes

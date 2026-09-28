@@ -29,7 +29,23 @@ fi
 # stdio comes from the unit, which binds it to /dev/console. Redirecting to a
 # specific tty here would undo that and hide the prompts on a serial console.
 
-cat <<'BANNER'
+# The console is still carrying kernel messages at this point, and they arrive in
+# the middle of whatever is on screen — including halfway through a prompt. Quiet
+# them for as long as we need the screen, and put them back afterwards so a later
+# problem is not silently swallowed.
+PREVIOUS_LOGLEVEL="$(cut -d'	' -f1 /proc/sys/kernel/printk 2>/dev/null || echo 7)"
+restore_console() {
+    dmesg -n "${PREVIOUS_LOGLEVEL:-7}" 2>/dev/null || true
+}
+trap restore_console EXIT
+dmesg -n 1 2>/dev/null || true
+
+banner() {
+    # Clear and redraw rather than printing more: by the time a boot has finished
+    # the screen is full of kernel output, and anything appended to it is lost in
+    # the scroll. Reprinting on each retry keeps the question visible next to it.
+    printf '\033[H\033[2J\033[3J'
+    cat <<'BANNER'
 
   ┌────────────────────────────────────────────┐
   │                                            │
@@ -41,20 +57,32 @@ cat <<'BANNER'
   └────────────────────────────────────────────┘
 
 BANNER
+    if [[ -n "${1:-}" ]]; then
+        printf '  %s\n\n' "$1"
+    fi
+}
 
 username=""
+notice=""
 while [[ -z "$username" ]]; do
+    banner "$notice"
+    notice=""
+
     read -r -p "  Username: " username
+
+    if [[ -z "$username" ]]; then
+        continue
+    fi
 
     # Debian's own rule for a valid account name.
     if [[ ! "$username" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
-        echo "  Lowercase letters, digits, dash and underscore; must not start with a digit."
+        notice="Lowercase letters, digits, dash and underscore, not starting with a digit."
         username=""
         continue
     fi
 
     if getent passwd "$username" >/dev/null 2>&1; then
-        echo "  That account already exists."
+        notice="That account already exists."
         username=""
     fi
 done
