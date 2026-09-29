@@ -80,6 +80,12 @@ systemd-resolved
 iproute2
 ca-certificates
 
+# --- fetching things ---------------------------------------------------------
+# What a registration reaches for when it installs from a URL rather than from
+# apt -- adding a third-party package feed, or fetching a .deb from a release
+# page. Nothing in the base image needs it; the app catalog does.
+wget
+
 # --- so the machine is diagnosable when Conch will not start -----------------
 less
 nano
