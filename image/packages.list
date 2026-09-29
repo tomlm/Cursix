@@ -47,14 +47,37 @@ passwd
 sudo
 
 # --- network -----------------------------------------------------------------
-# systemd-networkd + resolved keeps this lighter than NetworkManager, at the
-# cost of no interactive wifi picker. Revisit if wifi becomes a requirement.
+# NetworkManager rather than systemd-networkd, because nmtui is the thing a person
+# at this console can actually use: Conch's network-config role opens it, and
+# networkd has no interactive front end at all -- networkctl only reports, and
+# configuring means editing files in /etc/systemd/network by hand.
 #
+# The two cannot both manage the same interfaces, so this is a switch and not an
+# addition. See config/hooks/customize.sh, where NetworkManager is enabled and the
+# old 10-dhcp.network is gone.
+network-manager
+
+# nmtui needs polkit to be more than a viewer. Without it a non-root user can look
+# at connections and not change one -- "Not authorized to control networking" --
+# which is the whole point of putting it on the menu.
+#
+# Listed by name because NetworkManager only *recommends* it on Debian (unlike
+# Ubuntu, where it is a hard dependency) and mmdebstrap installs no recommends. The
+# same absence is why Conch shuts the machine down through sudo; with polkitd here,
+# logind can authorise a local seat user directly.
+polkitd
+
+# Also only recommended by NetworkManager, and without it the wifi list in nmtui is
+# permanently empty -- which for a laptop is the main reason to open it. Device
+# firmware is a separate question and is not shipped here: non-free-firmware is not
+# in the enabled components, so wifi works on hardware whose driver needs no blob.
+wpasupplicant
+
 # resolved is its own package on Debian since bookworm and is not part of the
-# important variant, so it has to be asked for by name.
+# important variant, so it has to be asked for by name. NetworkManager hands it the
+# DNS servers a connection supplies.
 systemd-resolved
 iproute2
-isc-dhcp-client
 ca-certificates
 
 # --- so the machine is diagnosable when Conch will not start -----------------

@@ -162,12 +162,17 @@ The account gets `/usr/bin/conch` as its login shell and membership of `sudo`.
 `passwd` handles the password, since it already does confirmation, strength policy
 and retries. A stamp at `/var/lib/conchix/firstboot-done` stops it asking twice.
 
-It is also why there is no privilege machinery here — no sudoers drop-in, no polkit, no
-helper daemon. A registration that installs with `sudo apt-get` prompts for a password
-in its terminal window, and the user types it, exactly as in any terminal. Conch runs
-child processes on a real pty, so an interactive prompt works. The user needs to be in
-the `sudo` group; anything installing per-user, such as `dotnet tool install -g`, needs
-no privileges at all.
+It is also why there is no privilege machinery beyond the stock kind — no sudoers
+drop-in, no helper daemon. A registration that installs with `sudo apt-get` prompts for
+a password in its terminal window, and the user types it, exactly as in any terminal.
+Conch runs child processes on a real pty, so an interactive prompt works. The user needs
+to be in the `sudo` group; anything installing per-user, such as `dotnet tool install -g`,
+needs no privileges at all.
+
+`polkitd` is installed, but as NetworkManager's requirement rather than a decision of its
+own: without it nmtui can show connections and change none. Having it also means logind
+authorises a local seat user to power the machine down directly, so Conch's Shut Down and
+Restart no longer need the `sudo` hop they fall back to elsewhere.
 
 Two consequences worth knowing:
 
@@ -250,8 +255,9 @@ scripts/      rootfs build and QEMU boot test
   the mmdebstrap hooks, not admiring the image.
 - **Bootable disk.** `boot-test.sh` boots the kernel directly, which is fine for a VM
   and useless on hardware. A partitioned image with a bootloader is still to do.
-- **Networking.** systemd-networkd with DHCP, which means no interactive wifi picker.
-  Fine for a wired VM, probably not for a laptop.
+- **Wifi firmware.** NetworkManager and `wpasupplicant` are installed, so nmtui's wifi
+  picker works — but only on hardware whose driver needs no blob. `non-free-firmware` is
+  not among the enabled components, so most laptop wifi will show an empty list.
 - **Catalog.** Baked into the image, pinned to a revision, or fetched at runtime.
 - **Rendering speed.** Drawing is sluggish under QEMU. Two causes were self-inflicted
   and are fixed — `hwaccel` was on, which kmscon warns slows rendering without capable

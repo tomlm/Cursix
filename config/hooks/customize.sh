@@ -41,16 +41,30 @@ chroot "$ROOT" locale-gen
 chroot "$ROOT" sh -c "echo 'LANG=en_US.UTF-8' > /etc/default/locale"
 
 # ------------------------------------------------------------- networking ---
-chroot "$ROOT" systemctl enable systemd-networkd.service
+# NetworkManager, so that nmtui can actually configure something. Conch's
+# network-config role opens it from the status area, and systemd-networkd has no
+# interactive front end to open -- networkctl reports and does not configure.
+#
+# systemd-networkd is deliberately NOT enabled. Both managing the same interface
+# is a known way to get a link that flaps as they undo each other's addressing,
+# and NetworkManager brings its own DHCP client, so there is nothing to keep.
+chroot "$ROOT" systemctl enable NetworkManager.service
 chroot "$ROOT" systemctl enable systemd-resolved.service
 
-cat > "$ROOT/etc/systemd/network/10-dhcp.network" <<'NET'
-[Match]
-Name=en* eth*
+# No 10-dhcp.network any more: NetworkManager DHCPs a wired link by itself the
+# moment it sees one, so the file would only be an inert copy of the truth that
+# someone would later edit and wonder why nothing changed.
 
-[Network]
-DHCP=yes
-NET
+# Say which resolver to use rather than leaving it to detection. NetworkManager
+# picks systemd-resolved when it finds it running, but that is a decision made at
+# startup from whatever happens to be up at the time; stating it means DNS does
+# not quietly change behaviour because of a boot ordering race.
+mkdir -p "$ROOT/etc/NetworkManager/conf.d"
+cat > "$ROOT/etc/NetworkManager/conf.d/10-resolved.conf" <<'NM'
+[main]
+dns=systemd-resolved
+systemd-resolved=true
+NM
 
 # ---------------------------------------------------------------- hostname ---
 echo "conchix" > "$ROOT/etc/hostname"
