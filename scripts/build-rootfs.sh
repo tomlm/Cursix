@@ -109,7 +109,15 @@ if ! format_supported "$FORMAT"; then
 fi
 
 if [[ -z "$OUT" ]]; then
-    OUT="$REPO_ROOT/dist/conchix.$FORMAT"
+    # CONCHIX_BUILD_DIR lets a machine with no room on the repo's drive say so once,
+    # in the environment, rather than passing --out to every build. boot-test.sh
+    # looks there first for the same reason.
+    if [[ -n "${CONCHIX_BUILD_DIR:-}" ]]; then
+        mkdir -p "$CONCHIX_BUILD_DIR"
+        OUT="$CONCHIX_BUILD_DIR/conchix.$FORMAT"
+    else
+        OUT="$REPO_ROOT/dist/conchix.$FORMAT"
+    fi
 fi
 
 # Verifying a Debian archive needs Debian's keyring, and a host carries whichever

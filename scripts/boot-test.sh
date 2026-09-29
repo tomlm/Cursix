@@ -22,11 +22,19 @@ SERIAL_ONLY="no"
 
 # Where build-rootfs.sh is likely to have left an image, best first. dist/ is the
 # default output, but it often sits on a small or slow filesystem — on WSL that is
-# the Windows drive — so a build is commonly redirected to ~/conchix instead.
-# Looking in both means the common case needs no flags at all.
+# the Windows drive — so a build is commonly redirected elsewhere. Looking in the
+# usual places means the common case needs no flags at all.
+#
+# CONCHIX_BUILD_DIR comes first so a machine with no room on the repo's drive can
+# say so once, in the environment, rather than passing --image to every command.
+# Export it alongside the build:
+#
+#   export CONCHIX_BUILD_DIR=/mnt/h/temp/conchix
 default_image() {
     local candidate
     for candidate in \
+        ${CONCHIX_BUILD_DIR:+"$CONCHIX_BUILD_DIR/conchix.ext4"} \
+        ${CONCHIX_BUILD_DIR:+"$CONCHIX_BUILD_DIR/conchix.ext2"} \
         "$REPO_ROOT/dist/conchix.ext4" \
         "$REPO_ROOT/dist/conchix.ext2" \
         "$HOME/conchix/conchix.ext4" \

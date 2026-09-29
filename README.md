@@ -209,6 +209,22 @@ starts Conch.
 `--serial` instead gives a headless boot with the messages on your terminal, which
 is the only way to see anything that fails before kmscon takes the console.
 
+### Where the image goes
+
+The build needs about 3 GB and `dist/` is inside the repo, which on a laptop is
+often the drive with no room left on it. `CONCHIX_BUILD_DIR` moves both the build
+output and where `boot-test.sh` looks, so it only has to be said once:
+
+```sh
+export CONCHIX_BUILD_DIR=~/conchix          # or /mnt/h/temp/conchix, etc.
+```
+
+On WSL, prefer a path on the Linux filesystem over one under `/mnt`. Measured on
+the same image: booting from ext4 reached the account prompt in about 19 seconds,
+and from an NTFS drive over 9p in about 88. Copying an image across that boundary
+is slower still, and does not stay sparse — an 8 GB image that occupies 904 MB on
+ext4 becomes 8 GB of real bytes on the other side.
+
 On Debian or Ubuntu, including WSL:
 
 ```sh
