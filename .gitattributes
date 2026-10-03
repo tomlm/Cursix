@@ -17,3 +17,6 @@ image/packages.list        text eol=lf
 config/kmscon/*.conf       text eol=lf
 config/branding/os-release text eol=lf
 config/branding/issue      text eol=lf
+
+# No .sh extension, so *.sh above does not cover it; it is still a script run on Linux.
+config/display/conchix-display text eol=lf
