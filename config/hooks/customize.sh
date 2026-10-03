@@ -27,6 +27,13 @@ install -D -m 0644 "$HOOK_DIR/../firstboot/conchix-firstboot.service" \
     "$ROOT/lib/systemd/system/conchix-firstboot.service"
 chroot "$ROOT" systemctl enable conchix-firstboot.service
 
+# The files build-rootfs.sh copies in arrive with whatever mode the checkout has, and
+# a checkout on a Windows drive under WSL reports every file as 0777 -- which made
+# kmscon.conf, os-release and issue writable by any user on the machine. They are
+# root's files; say so.
+chmod 0644 "$ROOT/etc/kmscon/kmscon.conf" "$ROOT/etc/os-release" "$ROOT/etc/issue"
+
+
 # ------------------------------------------------------------------ console ---
 # kmscon takes over the first tty; getty keeps the rest. That is the recovery
 # path: if Conch fails to start, Alt+F2 still reaches an ordinary login.
