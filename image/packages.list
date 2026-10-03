@@ -89,3 +89,9 @@ wget
 # --- so the machine is diagnosable when Conch will not start -----------------
 less
 nano
+
+# --- conchix-display (Tools > Display in Conch) -------------------------------
+# dialog draws its forms; fontconfig's fc-list is how it finds the monospace fonts
+# installed, rather than asking the user to type a family name.
+dialog
+fontconfig

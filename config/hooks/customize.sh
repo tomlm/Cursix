@@ -33,6 +33,10 @@ chroot "$ROOT" systemctl enable conchix-firstboot.service
 # root's files; say so.
 chmod 0644 "$ROOT/etc/kmscon/kmscon.conf" "$ROOT/etc/os-release" "$ROOT/etc/issue"
 
+# Tools > Display in Conch opens this, through its display-config role: it edits
+# /etc/kmscon/kmscon.conf (font, size, resolution) and offers to restart kmscon. In
+# /usr/bin rather than /usr/sbin because the user runs it; it asks sudo only to save.
+install -D -m 0755 "$HOOK_DIR/../display/conchix-display" "$ROOT/usr/bin/conchix-display"
 
 # ------------------------------------------------------------------ console ---
 # kmscon takes over the first tty; getty keeps the rest. That is the recovery

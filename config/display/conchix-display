@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+#
+# conchix-display: change the console's font, font size and resolution.
+#
+# Conchix's console is kmscon, and everything it draws -- Conch included -- gets its
+# columns and rows from kmscon's font and video mode. Those live in
+# /etc/kmscon/kmscon.conf, which only root can write and which kmscon reads when it
+# starts. This edits that file and offers to restart kmscon so the change takes.
+#
+# Conch opens this for its display-config role (Tools > Display). It runs as the
+# logged-in user and asks sudo only when there is something to save.
+#
+# Options as kmscon 10.0.3 (trixie-backports) defines them, from its source:
+#   font-name          family name, default "monospace"
+#   font-size          in PIXELS, default 16
+#   use-original-mode  keep the mode the kernel set at boot (the monitor's native one);
+#                      default on
+#   mode               WIDTHxHEIGHT, used when use-original-mode is off
+#
+# Usage:
+#   conchix-display                          interactive (dialog)
+#   conchix-display --show                   print the current settings
+#   conchix-display --set font-size=14 [--set ...] [--apply]
+#   --conf <path>     edit another file (for testing)
+#   --no-sudo         write without sudo (for testing, or when already root)
+set -euo pipefail
+
+CONF=/etc/kmscon/kmscon.conf
+SUDO=sudo
+[[ $EUID -eq 0 ]] && SUDO=""
+
+DEFAULT_FONT="monospace"
+DEFAULT_SIZE=16
+
+die() { echo "conchix-display: $*" >&2; exit 1; }
+
+# --- reading and writing kmscon.conf ---------------------------------------------------
+
+# The value of KEY in the config, or empty when it is not set. Comments and spacing
+# around '=' are allowed, as kmscon allows them.
+get() {
+    local key="$1"
+    [[ -r "$CONF" ]] || return 0
+    sed -n -E "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*([^#]*[^#[:space:]])?[[:space:]]*(#.*)?\$/\1/p" "$CONF" | tail -n 1
+}
+
+# Writes KEY=VALUE pairs into the config, replacing an existing line for each key and
+# appending the rest, so the comments in the file survive. VALUE empty removes the key.
+# Done on a copy and installed in one step, so a failed write cannot leave half a file.
+write() {
+    local tmp
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' RETURN
+    if [[ -r "$CONF" ]]; then cp "$CONF" "$tmp"; fi
+
+    local pair key value
+    for pair in "$@"; do
+        key="${pair%%=*}"
+        value="${pair#*=}"
+        if grep -q -E "^[[:space:]]*${key}[[:space:]]*=" "$tmp"; then
+            if [[ -z "$value" ]]; then
+                sed -i -E "/^[[:space:]]*${key}[[:space:]]*=/d" "$tmp"
+            else
+                sed -i -E "s|^[[:space:]]*${key}[[:space:]]*=.*\$|${key}=${value}|" "$tmp"
+            fi
+        elif [[ -n "$value" ]]; then
+            printf '%s=%s\n' "$key" "$value" >> "$tmp"
+        fi
+    done
+
+    $SUDO install -D -m 0644 "$tmp" "$CONF"
+}
+
+validate() {
+    local key="$1" value="$2"
+    case "$key" in
+        font-size)
+            if ! [[ "$value" =~ ^[0-9]+$ ]] || (( value < 6 || value > 96 )); then
+                die "font-size must be a whole number of pixels from 6 to 96, not '$value'"
+            fi ;;
+        font-name)
+            [[ -n "$value" && "$value" != *$'\n'* && "$value" != *"#"* ]] \
+                || die "font-name must be a single line with no '#'" ;;
+        mode)
+            [[ -z "$value" || "$value" =~ ^[0-9]+x[0-9]+$ ]] \
+                || die "mode must be WIDTHxHEIGHT, such as 1920x1080, or empty for the native mode" ;;
+        use-original-mode)
+            [[ "$value" == on || "$value" == off ]] || die "use-original-mode must be on or off" ;;
+        *) die "unknown setting '$key' (font-size, font-name, mode)" ;;
+    esac
+}
+
+current_size() { local v; v="$(get font-size)"; echo "${v:-$DEFAULT_SIZE}"; }
+current_font() { local v; v="$(get font-name)"; echo "${v:-$DEFAULT_FONT}"; }
+current_mode() {
+    if [[ "$(get use-original-mode)" == off && -n "$(get mode)" ]]; then get mode; else echo native; fi
+}
+
+show() {
+    echo "font-name=$(current_font)"
+    echo "font-size=$(current_size)"
+    echo "resolution=$(current_mode)"
+}
+
+# --- what the hardware offers -----------------------------------------------------------
+
+# Modes every connected screen reports, largest first. Readable without root.
+available_modes() {
+    local f
+    for f in /sys/class/drm/card*-*/modes; do
+        [[ -r "$f" ]] || continue
+        [[ "$(cat "${f%/modes}/status" 2>/dev/null)" == connected ]] || continue
+        cat "$f"
+    done | grep -E '^[0-9]+x[0-9]+$' | sort -u -t x -k1,1nr -k2,2nr
+}
+
+# Monospace families fontconfig knows, when its tools are installed.
+available_fonts() {
+    if command -v fc-list >/dev/null 2>&1; then
+        fc-list :spacing=mono family | cut -d, -f1 | sort -u
+    fi
+}
+
+# --- applying -----------------------------------------------------------------------------
+
+# kmscon reads its config only when it starts, so a change needs the running instance
+# restarted -- which ends the session on that console.
+running_units() {
+    systemctl list-units 'kmsconvt@*' --state=running --no-legend --plain 2>/dev/null | awk '{print $1}'
+}
+
+restart_kmscon() {
+    local units
+    units="$(running_units)"
+    [[ -n "$units" ]] || { echo "kmscon is not running; the change takes effect when it next starts."; return 0; }
+    # shellcheck disable=SC2086
+    $SUDO systemctl restart $units
+}
+
+# --- non-interactive use ------------------------------------------------------------------
+
+sets=()
+apply=""
+interactive=1
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --show) show; exit 0 ;;
+        --set) [[ $# -ge 2 ]] || die "--set needs KEY=VALUE"; sets+=("$2"); interactive=""; shift 2 ;;
+        --apply) apply=1; interactive=""; shift ;;
+        --conf) CONF="$2"; shift 2 ;;
+        --no-sudo) SUDO=""; shift ;;
+        -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+        *) die "unknown argument '$1' (try --help)" ;;
+    esac
+done
+
+if [[ -z "$interactive" ]]; then
+    for pair in "${sets[@]}"; do
+        [[ "$pair" == *=* ]] || die "--set needs KEY=VALUE, not '$pair'"
+        validate "${pair%%=*}" "${pair#*=}"
+    done
+    # A mode only takes effect with use-original-mode off; an empty mode means native.
+    extra=()
+    for pair in "${sets[@]}"; do
+        if [[ "${pair%%=*}" == mode ]]; then
+            if [[ -n "${pair#*=}" ]]; then extra+=("use-original-mode=off"); else extra+=("use-original-mode="); fi
+        fi
+    done
+    (( ${#sets[@]} == 0 )) || write "${sets[@]}" "${extra[@]}"
+    [[ -z "$apply" ]] || restart_kmscon
+    exit 0
+fi
+
+# --- interactive --------------------------------------------------------------------------
+
+command -v dialog >/dev/null 2>&1 || die "dialog is not installed (apt-get install dialog)"
+[[ -r "$CONF" ]] || die "$CONF not found -- is this console kmscon?"
+
+TITLE="Conchix display"
+new_size="$(current_size)"
+new_font="$(current_font)"
+new_mode="$(current_mode)"
+
+ask() { dialog --stdout --backtitle "$TITLE" "$@"; }
+
+pick_size() {
+    local items=() s label
+    for s in 10 12 14 16 18 20 22 24 28 32 40 48; do
+        # An explicit if, not "[[ ... ]] && echo" inside the item: that command fails for
+        # every size but the current one, and under set -e a failing command substitution in
+        # an assignment ends the script -- which is how picking Font size used to just exit.
+        label="pixels high"
+        if [[ $s == "$new_size" ]]; then label+="  (current)"; fi
+        items+=("$s" "$label")
+    done
+    items+=(other "type a size")
+    local choice
+    choice="$(ask --title "Font size" --default-item "$new_size" --menu \
+        "Bigger text means fewer columns and rows. Ctrl+Plus and Ctrl+Minus resize it for this session only." \
+        20 64 13 "${items[@]}")" || return 0
+    if [[ "$choice" == other ]]; then
+        choice="$(ask --title "Font size" --inputbox "Font size in pixels (6-96):" 8 40 "$new_size")" || return 0
+    fi
+    ( validate font-size "$choice" ) 2>/dev/null || { ask --msgbox "'$choice' is not a size from 6 to 96." 6 44; return 0; }
+    new_size="$choice"
+}
+
+pick_font() {
+    local fonts=() f
+    while IFS= read -r f; do [[ -n "$f" ]] && fonts+=("$f" ""); done < <(available_fonts)
+    local choice
+    if (( ${#fonts[@]} > 0 )); then
+        choice="$(ask --title "Font" --default-item "$new_font" --menu "Monospace fonts installed:" \
+            20 64 12 monospace "the system default" "${fonts[@]}")" || return 0
+    else
+        choice="$(ask --title "Font" --inputbox "Font family name:" 8 50 "$new_font")" || return 0
+    fi
+    ( validate font-name "$choice" ) 2>/dev/null || return 0
+    new_font="$choice"
+}
+
+pick_mode() {
+    local items=(native "the screen's own resolution (recommended)") m
+    while IFS= read -r m; do [[ -n "$m" ]] && items+=("$m" ""); done < <(available_modes)
+    local choice
+    choice="$(ask --title "Resolution" --default-item "$new_mode" --menu \
+        "Modes the connected screen reports:" 20 64 12 "${items[@]}")" || return 0
+    new_mode="$choice"
+}
+
+while true; do
+    action="$(ask --title "$TITLE" --cancel-label "Close" --menu "Console font and resolution:" 14 64 5 \
+        size "Font size     $new_size px" \
+        font "Font          $new_font" \
+        mode "Resolution    $new_mode" \
+        apply "Apply")" || exit 0
+    case "$action" in
+        size) pick_size ;;
+        font) pick_font ;;
+        mode) pick_mode ;;
+        apply)
+            pairs=("font-size=$new_size" "font-name=$new_font")
+            if [[ "$new_mode" == native ]]; then pairs+=("use-original-mode=" "mode="); else pairs+=("use-original-mode=off" "mode=$new_mode"); fi
+            clear
+            echo "Saving $CONF (sudo may ask for your password)..."
+            write "${pairs[@]}" || { ask --msgbox "Could not save $CONF." 6 50; continue; }
+            if ask --title "Saved" --yes-label "Restart now" --no-label "Later" --yesno \
+                "Saved. kmscon reads this when it starts.\n\nRestart the console now? That ends this session -- save your work in other windows first. Otherwise it applies at your next login." 11 64; then
+                clear
+                restart_kmscon
+            fi
+            exit 0 ;;
+    esac
+done
