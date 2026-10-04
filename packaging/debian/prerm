@@ -3,6 +3,13 @@ set -e
 
 case "$1" in
     remove|deconfigure)
+        # Only the links this package made; a real xdg-open stays.
+        for shim in xdg-open start; do
+            if [ "$(readlink "/usr/bin/$shim" 2>/dev/null)" = "/usr/lib/conch/shims/$shim" ]; then
+                rm -f "/usr/bin/$shim"
+            fi
+        done
+
         if [ -d /run/systemd/system ]; then
             # Stop any tty instance this package started.
             for unit in $(systemctl list-units --no-legend --plain 'conch@*.service' 2>/dev/null | awk '{print $1}'); do

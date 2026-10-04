@@ -124,10 +124,30 @@ cat > "$ROOT/usr/bin/conch" <<'WRAPPER'
 # of its own, so anything the machine wants to pass has to come from config.
 # /etc/default/conch is the same file conch@.service reads as its EnvironmentFile.
 [ -r /etc/default/conch ] && . /etc/default/conch
-# CONCH_ARGS is deliberately unquoted: it is a list of arguments, not one argument.
-exec /usr/lib/conch/Conch ${CONCH_ARGS:-} "$@"
+# Only when starting the shell, which login and conch@.service do with no arguments:
+# `conch open notes.md` from a script must reach Conch as exactly that, not prefixed
+# with --session. CONCH_ARGS is deliberately unquoted: a list of arguments, not one.
+if [ "$#" -eq 0 ]; then
+    exec /usr/lib/conch/Conch ${CONCH_ARGS:-}
+fi
+exec /usr/lib/conch/Conch "$@"
 WRAPPER
 chmod 0755 "$ROOT/usr/bin/conch"
+
+# The commands programs use to open a file or link "in the right app". Conchix has no
+# desktop for xdg-open to ask, so both hand the request to the running Conch, which
+# opens it in a window the way Files would. Installed here and linked into /usr/bin by
+# postinst only where nothing else is: xdg-utils, if someone installs it, replaces the
+# link rather than fighting over the file.
+install -d "$ROOT/usr/lib/conch/shims"
+for shim in xdg-open start; do
+    cat > "$ROOT/usr/lib/conch/shims/$shim" <<'SHIM'
+#!/bin/sh
+# Opens files and links in a Conch window, with the app chosen for their type.
+exec /usr/bin/conch open "$@"
+SHIM
+    chmod 0755 "$ROOT/usr/lib/conch/shims/$shim"
+done
 
 install -m 0644 "$SCRIPT_DIR/conch@.service" "$ROOT/lib/systemd/system/conch@.service"
 install -m 0644 "$SCRIPT_DIR/debian/copyright" "$ROOT/usr/share/doc/conch/copyright"

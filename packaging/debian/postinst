@@ -8,6 +8,14 @@ case "$1" in
         if [ -d /run/systemd/system ]; then
             systemctl daemon-reload || true
         fi
+
+        # xdg-open and start open things in Conch windows -- unless something else
+        # already provides them, which then wins.
+        for shim in xdg-open start; do
+            if [ ! -e "/usr/bin/$shim" ] && [ ! -L "/usr/bin/$shim" ]; then
+                ln -s "/usr/lib/conch/shims/$shim" "/usr/bin/$shim"
+            fi
+        done
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)
         ;;
