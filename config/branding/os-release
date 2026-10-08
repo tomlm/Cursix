@@ -1,7 +1,7 @@
-PRETTY_NAME="Conchix"
-NAME="Conchix"
-ID=conchix
+PRETTY_NAME="Cursix"
+NAME="Cursix"
+ID=cursix
 ID_LIKE=debian
-HOME_URL="https://github.com/tomlm/Conchix"
-SUPPORT_URL="https://github.com/tomlm/Conchix/issues"
-BUG_REPORT_URL="https://github.com/tomlm/Conchix/issues"
+HOME_URL="https://github.com/tomlm/Cursix"
+SUPPORT_URL="https://github.com/tomlm/Cursix/issues"
+BUG_REPORT_URL="https://github.com/tomlm/Cursix/issues"

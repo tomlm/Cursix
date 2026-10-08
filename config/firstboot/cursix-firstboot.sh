@@ -12,7 +12,7 @@
 #
 set -uo pipefail
 
-STAMP="/var/lib/conchix/firstboot-done"
+STAMP="/var/lib/cursix/firstboot-done"
 SHELL_PATH="/usr/bin/conch"
 
 if [[ -e "$STAMP" ]]; then
@@ -49,7 +49,7 @@ banner() {
 
   ┌────────────────────────────────────────────┐
   │                                            │
-  │                 Conchix                    │
+  │                   Cursix                   │
   │                                            │
   │   A terminal application shell.            │
   │   Let's create your account.               │
@@ -91,7 +91,7 @@ read -r -p "  Full name (optional): " fullname
 
 echo
 if ! useradd --create-home --shell "$SHELL_PATH" --groups sudo \
-        --comment "${fullname:-Conchix}" "$username"; then
+        --comment "${fullname:-Cursix}" "$username"; then
     echo "  Could not create the account. Dropping to a shell so you can fix it."
     exec /bin/bash --login
 fi
@@ -107,7 +107,7 @@ printf 'created %s on %s\n' "$username" "$(date -Iseconds)" > "$STAMP"
 
 cat <<'DONE'
 
-  Account created. Conchix will start now.
+  Account created. Cursix will start now.
 
 DONE
 sleep 2

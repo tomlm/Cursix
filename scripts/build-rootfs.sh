@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds a Conchix root filesystem with mmdebstrap.
+# Builds a Cursix root filesystem with mmdebstrap.
 #
 # Emits a filesystem image directly. mmdebstrap can do that itself, which avoids
 # libguestfs: virt-make-fs builds an appliance from the host's kernel, and a
@@ -52,7 +52,7 @@ Usage: build-rootfs.sh --conch-deb <path> [options]
   --format <fmt>       ext4, ext2 or tar; default is the best this mmdebstrap has
   --keyring <path>     archive keyring, if the host's predates the suite
   --boot-dir <dir>     where to put kernel/initrd (default: beside the image)
-  --out <path>         output image (default: dist/conchix.<format>)
+  --out <path>         output image (default: dist/cursix.<format>)
 EOF
 }
 
@@ -85,7 +85,7 @@ if [[ ! -f "$CONCH_DEB" ]]; then
     exit 1
 fi
 
-# Conchix's kmscon is a fork (github.com/tomlm/kmscon) that draws the mouse
+# Cursix's kmscon is a fork (github.com/tomlm/kmscon) that draws the mouse
 # pointer shapes Conch asks for with OSC 22. It needs libtsm 4.8, newer than
 # trixie-backports has, so the fork's release ships both, built for trixie.
 KMSCON_DEBS=()
@@ -133,14 +133,14 @@ if ! format_supported "$FORMAT"; then
 fi
 
 if [[ -z "$OUT" ]]; then
-    # CONCHIX_BUILD_DIR lets a machine with no room on the repo's drive say so once,
+    # CURSIX_BUILD_DIR lets a machine with no room on the repo's drive say so once,
     # in the environment, rather than passing --out to every build. boot-test.sh
     # looks there first for the same reason.
-    if [[ -n "${CONCHIX_BUILD_DIR:-}" ]]; then
-        mkdir -p "$CONCHIX_BUILD_DIR"
-        OUT="$CONCHIX_BUILD_DIR/conchix.$FORMAT"
+    if [[ -n "${CURSIX_BUILD_DIR:-}" ]]; then
+        mkdir -p "$CURSIX_BUILD_DIR"
+        OUT="$CURSIX_BUILD_DIR/cursix.$FORMAT"
     else
-        OUT="$REPO_ROOT/dist/conchix.$FORMAT"
+        OUT="$REPO_ROOT/dist/cursix.$FORMAT"
     fi
 fi
 
@@ -201,7 +201,7 @@ AVAIL_KB="$(df -Pk "$OUT_DIR" | awk 'NR==2 {print $4}')"
 NEEDED_KB=$((3 * 1024 * 1024))
 if [[ -n "$AVAIL_KB" && "$AVAIL_KB" -lt "$NEEDED_KB" ]]; then
     echo "error: only $((AVAIL_KB / 1024)) MB free on $OUT_DIR; the build needs about 3 GB" >&2
-    echo "  build somewhere roomier with --out, e.g. --out ~/conchix/conchix.ext2" >&2
+    echo "  build somewhere roomier with --out, e.g. --out ~/cursix/cursix.ext2" >&2
     exit 1
 fi
 

@@ -21,11 +21,11 @@ echo ":: customizing rootfs, kmscon on $CONCH_TTY, account created at first boot
 # Conch is the login shell, so the account owns the session. Membership of sudo
 # is what lets an app registration's `sudo apt-get` line succeed after the user
 # types their password; no sudoers drop-in is involved. firstboot.sh sets both.
-install -D -m 0755 "$HOOK_DIR/../firstboot/conchix-firstboot.sh" \
-    "$ROOT/usr/lib/conchix/firstboot.sh"
-install -D -m 0644 "$HOOK_DIR/../firstboot/conchix-firstboot.service" \
-    "$ROOT/lib/systemd/system/conchix-firstboot.service"
-chroot "$ROOT" systemctl enable conchix-firstboot.service
+install -D -m 0755 "$HOOK_DIR/../firstboot/cursix-firstboot.sh" \
+    "$ROOT/usr/lib/cursix/firstboot.sh"
+install -D -m 0644 "$HOOK_DIR/../firstboot/cursix-firstboot.service" \
+    "$ROOT/lib/systemd/system/cursix-firstboot.service"
+chroot "$ROOT" systemctl enable cursix-firstboot.service
 
 # The files build-rootfs.sh copies in arrive with whatever mode the checkout has, and
 # a checkout on a Windows drive under WSL reports every file as 0777 -- which made
@@ -36,7 +36,7 @@ chmod 0644 "$ROOT/etc/kmscon/kmscon.conf" "$ROOT/etc/os-release" "$ROOT/etc/issu
 # Tools > Display in Conch opens this, through its display-config role: it edits
 # /etc/kmscon/kmscon.conf (font, size, resolution) and offers to restart kmscon. In
 # /usr/bin rather than /usr/sbin because the user runs it; it asks sudo only to save.
-install -D -m 0755 "$HOOK_DIR/../display/conchix-display" "$ROOT/usr/bin/conchix-display"
+install -D -m 0755 "$HOOK_DIR/../display/cursix-display" "$ROOT/usr/bin/cursix-display"
 
 # ------------------------------------------------------------------ console ---
 # kmscon takes over the first tty; getty keeps the rest. That is the recovery
@@ -78,10 +78,10 @@ systemd-resolved=true
 NM
 
 # ---------------------------------------------------------------- hostname ---
-echo "conchix" > "$ROOT/etc/hostname"
+echo "cursix" > "$ROOT/etc/hostname"
 cat > "$ROOT/etc/hosts" <<'HOSTS'
 127.0.0.1	localhost
-127.0.1.1	conchix
+127.0.1.1	cursix
 ::1		localhost ip6-localhost ip6-loopback
 HOSTS
 

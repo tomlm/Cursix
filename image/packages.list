@@ -1,4 +1,4 @@
-# Base package selection for a Conchix image.
+# Base package selection for a Cursix image.
 #
 # Deliberately small: Conch installs applications itself through its app
 # registrations, so this is only what the machine needs to boot, authenticate,
@@ -16,7 +16,7 @@ mount
 util-linux
 
 # --- console -----------------------------------------------------------------
-# kmscon itself is Conchix's fork, installed from its release .debs; see
+# kmscon itself is Cursix's fork, installed from its release .debs; see
 # build-rootfs.sh and scripts/fetch-kmscon.sh.
 #
 # kmscon renders through pango and fontconfig, so it falls back across every
@@ -98,7 +98,7 @@ wget
 less
 nano
 
-# --- conchix-display (Tools > Display in Conch) -------------------------------
+# --- cursix-display (Tools > Display in Conch) -------------------------------
 # dialog draws its forms; fontconfig's fc-list is how it finds the monospace fonts
 # installed, rather than asking the user to type a family name.
 dialog

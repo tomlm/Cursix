@@ -19,4 +19,4 @@ config/branding/os-release text eol=lf
 config/branding/issue      text eol=lf
 
 # No .sh extension, so *.sh above does not cover it; it is still a script run on Linux.
-config/display/conchix-display text eol=lf
+config/display/cursix-display text eol=lf

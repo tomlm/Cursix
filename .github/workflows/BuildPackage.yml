@@ -29,7 +29,7 @@ jobs:
             rid: linux-arm64
 
     steps:
-      - name: Checkout Conchix
+      - name: Checkout Cursix
         uses: actions/checkout@v4
 
       - name: Checkout Conch

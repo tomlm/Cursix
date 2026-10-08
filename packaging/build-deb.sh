@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds the conch .deb that a Conchix image installs.
+# Builds the conch .deb that a Cursix image installs.
 #
 # Conch is published to NuGet as a .NET global tool, which is the right shape for a
 # developer on an existing machine and the wrong shape for an appliance: a global
@@ -134,7 +134,7 @@ exec /usr/lib/conch/Conch "$@"
 WRAPPER
 chmod 0755 "$ROOT/usr/bin/conch"
 
-# The commands programs use to open a file or link "in the right app". Conchix has no
+# The commands programs use to open a file or link "in the right app". Cursix has no
 # desktop for xdg-open to ask, so both hand the request to the running Conch, which
 # opens it in a window the way Files would. Installed here and linked into /usr/bin by
 # postinst only where nothing else is: xdg-utils, if someone installs it, replaces the

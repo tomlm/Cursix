@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Fetches Conchix's kmscon packages into dist/kmscon, for build-rootfs.sh.
+# Fetches Cursix's kmscon packages into dist/kmscon, for build-rootfs.sh.
 #
-# Conchix runs a fork of kmscon (github.com/tomlm/kmscon) rather than the
+# Cursix runs a fork of kmscon (github.com/tomlm/kmscon) rather than the
 # trixie-backports package, for OSC 22 mouse pointer shapes: Conch changes the
 # pointer to a hand over links, an I-beam over text and resize arrows on window
-# edges. The fork's "Conchix packages" workflow publishes kmscon and the libtsm
+# edges. The fork's "Cursix packages" workflow publishes kmscon and the libtsm
 # it needs as release assets; this downloads the pair for one architecture.
 #
 # Needs no root, and no gh: the GitHub API is read with curl.

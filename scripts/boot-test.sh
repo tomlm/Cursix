@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Boots a Conchix filesystem image in QEMU.
+# Boots a Cursix filesystem image in QEMU.
 #
 # Boots the kernel directly rather than installing a bootloader, so this works on
 # the bare ext4 image build-rootfs.sh produces and tests the thing worth testing
@@ -25,20 +25,20 @@ SERIAL_ONLY="no"
 # the Windows drive — so a build is commonly redirected elsewhere. Looking in the
 # usual places means the common case needs no flags at all.
 #
-# CONCHIX_BUILD_DIR comes first so a machine with no room on the repo's drive can
+# CURSIX_BUILD_DIR comes first so a machine with no room on the repo's drive can
 # say so once, in the environment, rather than passing --image to every command.
 # Export it alongside the build:
 #
-#   export CONCHIX_BUILD_DIR=/mnt/h/temp/conchix
+#   export CURSIX_BUILD_DIR=/mnt/h/temp/cursix
 default_image() {
     local candidate
     for candidate in \
-        ${CONCHIX_BUILD_DIR:+"$CONCHIX_BUILD_DIR/conchix.ext4"} \
-        ${CONCHIX_BUILD_DIR:+"$CONCHIX_BUILD_DIR/conchix.ext2"} \
-        "$REPO_ROOT/dist/conchix.ext4" \
-        "$REPO_ROOT/dist/conchix.ext2" \
-        "$HOME/conchix/conchix.ext4" \
-        "$HOME/conchix/conchix.ext2"
+        ${CURSIX_BUILD_DIR:+"$CURSIX_BUILD_DIR/cursix.ext4"} \
+        ${CURSIX_BUILD_DIR:+"$CURSIX_BUILD_DIR/cursix.ext2"} \
+        "$REPO_ROOT/dist/cursix.ext4" \
+        "$REPO_ROOT/dist/cursix.ext2" \
+        "$HOME/cursix/cursix.ext4" \
+        "$HOME/cursix/cursix.ext2"
     do
         # Size matters: a build that runs out of disk leaves a zero-byte image
         # behind, and picking that up sends QEMU at an empty file instead of
@@ -55,7 +55,7 @@ usage() {
     cat <<'EOF'
 Usage: boot-test.sh [options]
 
-  --image <path>    image from build-rootfs.sh (default: found in dist/ or ~/conchix)
+  --image <path>    image from build-rootfs.sh (default: found in dist/ or ~/cursix)
   --boot <dir>      directory holding vmlinuz/initrd (default: beside the image)
   --memory <MB>     guest memory (default: 2048)
   --cpus <n>        guest cpus (default: 2)
@@ -82,7 +82,7 @@ fi
 
 if [[ -z "$IMAGE" ]]; then
     if ! IMAGE="$(default_image)"; then
-        echo "error: no image found in dist/ or ~/conchix" >&2
+        echo "error: no image found in dist/ or ~/cursix" >&2
         echo "  build one first:" >&2
         echo "    ./scripts/build-rootfs.sh --conch-deb dist/conch_<version>_amd64.deb" >&2
         echo "  or point at one with --image" >&2

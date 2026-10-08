@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# conchix-display: change the console's font, font size and resolution.
+# cursix-display: change the console's font, font size and resolution.
 #
-# Conchix's console is kmscon, and everything it draws -- Conch included -- gets its
+# Cursix's console is kmscon, and everything it draws -- Conch included -- gets its
 # columns and rows from kmscon's font and video mode. Those live in
 # /etc/kmscon/kmscon.conf, which only root can write and which kmscon reads when it
 # starts. This edits that file and offers to restart kmscon so the change takes.
@@ -18,9 +18,9 @@
 #   mode               WIDTHxHEIGHT, used when use-original-mode is off
 #
 # Usage:
-#   conchix-display                          interactive (dialog)
-#   conchix-display --show                   print the current settings
-#   conchix-display --set font-size=14 [--set ...] [--apply]
+#   cursix-display                          interactive (dialog)
+#   cursix-display --show                   print the current settings
+#   cursix-display --set font-size=14 [--set ...] [--apply]
 #   --conf <path>     edit another file (for testing)
 #   --no-sudo         write without sudo (for testing, or when already root)
 set -euo pipefail
@@ -32,7 +32,7 @@ SUDO=sudo
 DEFAULT_FONT="monospace"
 DEFAULT_SIZE=16
 
-die() { echo "conchix-display: $*" >&2; exit 1; }
+die() { echo "cursix-display: $*" >&2; exit 1; }
 
 # --- reading and writing kmscon.conf ---------------------------------------------------
 
@@ -176,7 +176,7 @@ fi
 command -v dialog >/dev/null 2>&1 || die "dialog is not installed (apt-get install dialog)"
 [[ -r "$CONF" ]] || die "$CONF not found -- is this console kmscon?"
 
-TITLE="Conchix display"
+TITLE="Cursix display"
 new_size="$(current_size)"
 new_font="$(current_font)"
 new_mode="$(current_mode)"

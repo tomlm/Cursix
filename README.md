@@ -1,6 +1,4 @@
-# Conchix
-
-Pronounced *conk-ix*.
+# Cursix
 
 A minimal Debian distribution that boots to [kmscon](https://www.freedesktop.org/wiki/Software/kmscon/),
 logs in, and runs [Conch](https://github.com/tomlm/Conch) as the windowing shell. No X,
@@ -31,9 +29,9 @@ account, and logging in with it lands in Conch:
   Username: tom
   Full name (optional): Tom Laird-McConnell
   New password:  Retype new password:
-  Account created. Conchix will start now.
+  Account created. Cursix will start now.
 
-conchix login: tom
+cursix login: tom
 Password:
 login: pam_unix(login:session): session opened for user tom(uid=1000)
 
@@ -136,8 +134,8 @@ ExecStart=kmscon --vt=%I --no-switchvt --login -- /sbin/agetty ... $TERM
 ```
 
 and a command-line option beats `kmscon.conf`. agetty is visible from outside: it prints
-`/etc/issue` before the prompt and `login(1)` does not, so `Conchix pts/0` above
-`conchix login:` is agetty asking. To change the login program, override `ExecStart` with
+`/etc/issue` before the prompt and `login(1)` does not, so `Cursix pts/0` above
+`cursix login:` is agetty asking. To change the login program, override `ExecStart` with
 a drop-in for `kmsconvt@.service` rather than setting `login=` in `kmscon.conf`.
 
 Either way it is a real login, and autologin would be the deviation.
@@ -148,7 +146,7 @@ The image ships with **no account at all**. Baking one in means baking in its
 password, so every machine from the image starts life with the same credentials —
 published in a README, under a username nobody can guess.
 
-`conchix-firstboot.service` asks for one instead, once, on the machine. It is
+`cursix-firstboot.service` asks for one instead, once, on the machine. It is
 ordered `Before=systemd-user-sessions.service`, which every getty is ordered after,
 so no login prompt can appear until the account exists. Naming the gettys
 individually would not do: serial gettys are created at boot by a generator from
@@ -160,7 +158,7 @@ show nothing — the case where being unable to log in hurts most.
 
 The account gets `/usr/bin/conch` as its login shell and membership of `sudo`.
 `passwd` handles the password, since it already does confirmation, strength policy
-and retries. A stamp at `/var/lib/conchix/firstboot-done` stops it asking twice.
+and retries. A stamp at `/var/lib/cursix/firstboot-done` stops it asking twice.
 
 It is also why there is no privilege machinery beyond the stock kind — no sudoers
 drop-in, no helper daemon. A registration that installs with `sudo apt-get` prompts for
@@ -212,11 +210,11 @@ is the only way to see anything that fails before kmscon takes the console.
 ### Where the image goes
 
 The build needs about 3 GB and `dist/` is inside the repo, which on a laptop is
-often the drive with no room left on it. `CONCHIX_BUILD_DIR` moves both the build
+often the drive with no room left on it. `CURSIX_BUILD_DIR` moves both the build
 output and where `boot-test.sh` looks, so it only has to be said once:
 
 ```sh
-export CONCHIX_BUILD_DIR=~/conchix          # or /mnt/h/temp/conchix, etc.
+export CURSIX_BUILD_DIR=~/cursix          # or /mnt/h/temp/cursix, etc.
 ```
 
 On WSL, prefer a path on the Linux filesystem over one under `/mnt`. Measured on
@@ -241,7 +239,7 @@ Without `/dev/kvm` it still boots, slowly. `--serial` gives a headless boot whos
 messages land on the terminal, which is the only way to see failures happening
 before kmscon starts.
 
-The first login is `conch` / `conchix`, expired, so it forces a password change.
+The first login is `conch` / `cursix`, expired, so it forces a password change.
 
 ### Layout
 
@@ -256,8 +254,8 @@ scripts/      rootfs build and QEMU boot test
 
 - Debian trixie via `mmdebstrap`, with `trixie-backports` added for what kmscon
   depends on.
-- kmscon is [Conchix's fork](https://github.com/tomlm/kmscon), which draws the mouse
-  pointer shapes Conch sets with OSC 22. Its "Conchix packages" workflow publishes
+- kmscon is [Cursix's fork](https://github.com/tomlm/kmscon), which draws the mouse
+  pointer shapes Conch sets with OSC 22. Its "Cursix packages" workflow publishes
   kmscon and the libtsm 4.8 it needs as release `.deb`s built for trixie;
   `scripts/fetch-kmscon.sh` puts them in `dist/kmscon`, where `build-rootfs.sh`
   installs them and holds them. `--stock-kmscon` installs trixie-backports' kmscon
