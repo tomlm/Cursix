@@ -14,6 +14,7 @@
 # out of it directly, which is enough to test the session model long before
 # bootloaders and partition tables are worth dealing with.
 #
+#   ./scripts/fetch-kmscon.sh
 #   ./scripts/build-rootfs.sh --conch-deb dist/conch_0.1.0_amd64.deb
 #
 set -euo pipefail
@@ -25,6 +26,8 @@ ARCH="amd64"
 MIRROR="http://deb.debian.org/debian"
 SECURITY_MIRROR="http://security.debian.org/debian-security"
 CONCH_DEB=""
+KMSCON_DIR="$REPO_ROOT/dist/kmscon"
+STOCK_KMSCON=""
 OUT=""
 BOOT_DIR="$REPO_ROOT/dist/boot"
 SIZE="8G"
@@ -38,6 +41,10 @@ usage() {
 Usage: build-rootfs.sh --conch-deb <path> [options]
 
   --conch-deb <path>   conch .deb to install (required; see packaging/build-deb.sh)
+  --kmscon-dir <dir>   where the kmscon and libtsm4 .debs are (default: dist/kmscon;
+                       see scripts/fetch-kmscon.sh)
+  --stock-kmscon       install trixie-backports' kmscon instead, without OSC 22
+                       pointer shapes
   --suite <name>       Debian suite (default: trixie)
   --arch <arch>        Debian architecture (default: amd64)
   --tty <ttyN>         tty kmscon takes over (default: tty1)
@@ -52,6 +59,8 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --conch-deb) CONCH_DEB="$2"; shift 2 ;;
+        --kmscon-dir) KMSCON_DIR="$2"; shift 2 ;;
+        --stock-kmscon) STOCK_KMSCON=1; shift ;;
         --suite) SUITE="$2"; shift 2 ;;
         --arch) ARCH="$2"; shift 2 ;;
         --tty) CONCH_TTY="$2"; shift 2 ;;
@@ -74,6 +83,21 @@ fi
 if [[ ! -f "$CONCH_DEB" ]]; then
     echo "error: $CONCH_DEB not found" >&2
     exit 1
+fi
+
+# Conchix's kmscon is a fork (github.com/tomlm/kmscon) that draws the mouse
+# pointer shapes Conch asks for with OSC 22. It needs libtsm 4.8, newer than
+# trixie-backports has, so the fork's release ships both, built for trixie.
+KMSCON_DEBS=()
+if [[ -z "$STOCK_KMSCON" ]]; then
+    shopt -s nullglob
+    KMSCON_DEBS=("$KMSCON_DIR"/kmscon_*_"$ARCH".deb "$KMSCON_DIR"/libtsm4_*_"$ARCH".deb)
+    shopt -u nullglob
+    if [[ ${#KMSCON_DEBS[@]} -ne 2 ]]; then
+        echo "error: need one kmscon and one libtsm4 .deb for $ARCH in $KMSCON_DIR" >&2
+        echo "  run ./scripts/fetch-kmscon.sh --arch $ARCH, or pass --stock-kmscon" >&2
+        exit 1
+    fi
 fi
 
 if ! command -v mmdebstrap >/dev/null 2>&1; then
@@ -197,9 +221,31 @@ PACKAGES="$(tr -d '\r' < "$REPO_ROOT/image/packages.list" | grep -vE '^\s*(#|$)'
 echo ":: suite=$SUITE arch=$ARCH tty=$CONCH_TTY format=$FORMAT"
 echo ":: conch=$CONCH_DEB_NAME"
 
-# kmscon is not in trixie proper, only in trixie-backports, so the backports
-# source is added and kmscon pulled from it explicitly with -t. Backports carry a
-# low pin, so nothing else is dragged forward by its presence.
+# The fork's packages are installed from files, and held so an apt upgrade
+# cannot swap the stock kmscon back in. Their dependencies still come from the
+# archive. --stock-kmscon takes kmscon from trixie-backports instead, explicitly
+# with -t, since kmscon is not in trixie proper. Backports carry a low pin, so
+# nothing else is dragged forward by their presence.
+KMSCON_HOOKS=()
+if [[ -n "$STOCK_KMSCON" ]]; then
+    echo ":: kmscon=$SUITE-backports"
+    KMSCON_HOOKS+=(--customize-hook='chroot "$1" apt-get install -y -t '"$SUITE"'-backports kmscon')
+else
+    KMSCON_COPY="copy-in"
+    KMSCON_INSTALL="apt-get install -y"
+    for deb in "${KMSCON_DEBS[@]}"; do
+        deb="$(cd "$(dirname "$deb")" && pwd)/$(basename "$deb")"
+        echo ":: kmscon package $(basename "$deb")"
+        KMSCON_COPY+=" $deb"
+        KMSCON_INSTALL+=" /tmp/$(basename "$deb")"
+    done
+    KMSCON_HOOKS+=(
+        --customize-hook="$KMSCON_COPY /tmp"
+        --customize-hook='chroot "$1" '"$KMSCON_INSTALL"
+        --customize-hook='chroot "$1" apt-mark hold kmscon libtsm4'
+    )
+fi
+
 MMDEBSTRAP_ARGS=()
 if [[ -n "$KEYRING" ]]; then
     MMDEBSTRAP_ARGS+=(--keyring="$KEYRING")
@@ -214,7 +260,7 @@ mmdebstrap \
     --components=main \
     --customize-hook='copy-in '"$CONCH_DEB"' /tmp' \
     --customize-hook='chroot "$1" apt-get update' \
-    --customize-hook='chroot "$1" apt-get install -y -t '"$SUITE"'-backports kmscon' \
+    "${KMSCON_HOOKS[@]}" \
     --customize-hook='chroot "$1" apt-get install -y /tmp/'"$CONCH_DEB_NAME" \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/kmscon/kmscon.conf /etc/kmscon' \
     --customize-hook='copy-in '"$REPO_ROOT"'/config/branding/os-release /etc' \

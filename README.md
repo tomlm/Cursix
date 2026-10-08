@@ -254,8 +254,14 @@ scripts/      rootfs build and QEMU boot test
 
 ### What the recipe does
 
-- Debian trixie via `mmdebstrap`, with `trixie-backports` added so kmscon can be
-  pulled from it explicitly — kmscon is not in trixie proper.
+- Debian trixie via `mmdebstrap`, with `trixie-backports` added for what kmscon
+  depends on.
+- kmscon is [Conchix's fork](https://github.com/tomlm/kmscon), which draws the mouse
+  pointer shapes Conch sets with OSC 22. Its "Conchix packages" workflow publishes
+  kmscon and the libtsm 4.8 it needs as release `.deb`s built for trixie;
+  `scripts/fetch-kmscon.sh` puts them in `dist/kmscon`, where `build-rootfs.sh`
+  installs them and holds them. `--stock-kmscon` installs trixie-backports' kmscon
+  instead.
 - A small base: enough to boot, authenticate, get a network and draw a console.
   Applications are Conch's job, not the image's.
 - Creates the `conch` user with `/usr/bin/conch` as its login shell and membership

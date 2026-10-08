@@ -16,7 +16,8 @@ mount
 util-linux
 
 # --- console -----------------------------------------------------------------
-# kmscon itself comes from trixie-backports; see build-rootfs.sh.
+# kmscon itself is Conchix's fork, installed from its release .debs; see
+# build-rootfs.sh and scripts/fetch-kmscon.sh.
 #
 # kmscon renders through pango and fontconfig, so it falls back across every
 # installed face. What it cannot do is invent a glyph nothing provides.
@@ -37,6 +38,13 @@ fonts-symbola
 # Powerline separators and branch/line-number symbols, used by a lot of TUI
 # prompts and status lines. 26KB, so there is no argument against it.
 fonts-powerline
+
+# The mouse pointer shapes Conch sets with OSC 22 -- hand over links, I-beam over
+# text, resize arrows on window edges -- are drawn from an Xcursor theme, named by
+# pointer-theme in kmscon.conf. DMZ is the small one: a cursor theme and nothing
+# else, where Adwaita brings a whole icon set. It only has the X11 names, which
+# kmscon maps the CSS ones onto; of the shapes Conch uses, none is missing.
+dmz-cursor-theme
 console-setup
 kbd
 locales
