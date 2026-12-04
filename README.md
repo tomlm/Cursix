@@ -5,8 +5,7 @@ logs in, and runs [Conch](https://github.com/tomlm/Conch) as the windowing shell
 no Wayland, no desktop environment — the console *is* the desktop, and terminal
 applications are the apps.
 
-<img width="1672" height="846" alt="image" src="https://github.com/user-attachments/assets/8e81b190-61f3-4198-b89f-511a41d5df9e" />
-
+<img width="2107" height="1134" alt="image" src="https://github.com/user-attachments/assets/d4e92cab-815d-4b12-afed-c81453777242" />
 
 ## Status
 
